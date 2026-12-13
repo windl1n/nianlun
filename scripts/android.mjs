@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import assert from 'node:assert/strict'
+import { inspectApk } from './apk-check.mjs'
 
 const windows = process.platform === 'win32'
 const candidate = process.argv.includes('--candidate')
@@ -38,6 +39,7 @@ const apk = meta.elements[0]
 assert.equal(apk.versionName, version)
 assert.equal(apk.versionCode, androidVersionCode)
 assert.equal(apk.outputFile, 'app-' + suffix + '.apk')
+inspectApk(from + apk.outputFile, meta.applicationId, candidate)
 const dir = uiTest ? 'artifacts/avd' : 'artifacts/android'
 mkdirSync(dir, { recursive: true })
 const dest = uiTest ? dir + '/ui-test.apk' : dir + '/nianlun-' + version + '-' + suffix + '.apk'

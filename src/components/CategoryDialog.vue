@@ -5,6 +5,7 @@ import { put } from '../storage/repository'
 import { normalized } from '../domain/journal'
 import { busy, close, journal, save, view } from '../ui/store'
 import { Icon } from '../ui/icons'
+import { toneLabels } from '../ui/appearance'
 import Sheet from './Sheet.vue'
 import IconPicker from './IconPicker.vue'
 const props = defineProps<{ cat?: Category; nested?: boolean }>()
@@ -39,7 +40,7 @@ function submit() {
   const edits = [put(item)]
   if (props.cat)
     for (const a of db.byCategory.get(id) ?? []) {
-      if (a.icon === props.cat.icon || a.color !== item.color)
+      if ((a.icon === props.cat.icon && a.icon !== item.icon) || a.color !== item.color)
         edits.push(
           put({ ...a, icon: a.icon === props.cat.icon ? item.icon : a.icon, color: item.color }),
         )
@@ -88,7 +89,7 @@ function submit() {
               type="radio"
               name="tone"
               :value="t"
-              :aria-label="['松绿', '杏黄', '淡紫', '湖蓝', '珊瑚', '草绿'][i]"
+              :aria-label="toneLabels[i]"
               v-model="color" /><span><Icon name="check" /></span
           ></label>
         </div>

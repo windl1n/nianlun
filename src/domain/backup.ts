@@ -36,6 +36,7 @@ export interface Preview {
   categories: number
   combos: number
   total: number
+  checked?: boolean
 }
 export function preview(rows: Rows, source: string, created: string): Preview {
   const db = new Journal(rows)
@@ -58,9 +59,49 @@ export function exportFile(rows: Rows, created = new Date().toISOString()) {
   if (new Blob([text]).size > MAX_BYTES) throw new Error('备份超过 64 MB，请先联系维护者扩大导入限制')
   return text
 }
-export function decodeFile(text: string): Preview {
+function readJSON(text: string): unknown {
   if (new Blob([text]).size > MAX_BYTES) throw new Error('备份超过 64 MB，未导入')
-  const raw: unknown = JSON.parse(text.replace(/^\uFEFF/, ''))
+  return JSON.parse(text.replace(/^\uFEFF/, ''))
+}
+
+// Detect accidental corruption, including a valid JSON number or note being
+// changed in transit. The checksum is public. It does not authenticate a writer.
+async function digest(text: string) {
+  const data = new TextEncoder().encode(text)
+  const hash = await crypto.subtle.digest('SHA-256', data)
+  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+export async function protectFile(text: string) {
+  // The app emits compact JSON objects. Older format-2 readers ignore this
+  // additional field. On insecure development origins retain the old format.
+  if (!crypto.subtle) return text
+  const result = text.slice(0, -1) + ',"sha256":"' + (await digest(text)) + '"}'
+  if (new Blob([result]).size > MAX_BYTES) throw new Error('备份超过 64 MB')
+  return result
+}
+export class IntegrityError extends Error {}
+export async function openDocument(text: string): Promise<Preview> {
+  const raw = readJSON(text)
+  let checked = false
+  if (typeof raw === 'object' && raw !== null && 'sha256' in raw) {
+    if (!crypto.subtle) throw new IntegrityError('请使用 HTTPS 或本机地址打开年轮，以便校验备份。')
+    const { sha256, ...payload } = raw
+    if (
+      typeof sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(sha256) ||
+      (await digest(JSON.stringify(payload))) !== sha256
+    )
+      throw new IntegrityError('文件校验值不符，请重新导出或选择完整的备份。')
+    checked = true
+  }
+  return { ...parseContents(raw), checked }
+}
+/** Synchronous decoder for bundled demo data and test fixtures. All files
+ * crossing a user or network boundary must go through openDocument. */
+export function decodeFile(text: string): Preview {
+  return parseContents(readJSON(text))
+}
+function parseContents(raw: unknown) {
   if ((raw as { format?: number })?.format === 1) {
     const legacy = v1.parse(raw)
     return preview(migrate(legacy.data), '年轮原型 v0.6', legacy.created ?? legacy.data.anchor)

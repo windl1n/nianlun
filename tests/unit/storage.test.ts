@@ -4,7 +4,13 @@ import { IndexedDriver } from '../../src/storage/indexed'
 import { Repository, put, remove, Conflict } from '../../src/storage/repository'
 import { Journal } from '../../src/domain/journal'
 import { uid } from '../../src/domain/model'
-import { decodeFile, exportFile } from '../../src/domain/backup'
+import {
+  decodeFile,
+  exportFile,
+  protectFile,
+  openDocument,
+  IntegrityError,
+} from '../../src/domain/backup'
 import { fixture, entry, legacy } from '../fixtures'
 
 async function newJournal() {
@@ -15,6 +21,21 @@ async function newJournal() {
   return { name, repo, driver, snapshot }
 }
 describe('事务与并发', () => {
+  it('新版文件校验内容，未附校验值的旧文件和原型文件仍可读', async () => {
+    const rows = fixture([entry('sample', { note: '练琴 · 🎹' })])
+    const text = exportFile(rows)
+    const checked = await protectFile(text)
+    expect((await openDocument(checked)).rows).toEqual(rows)
+    expect((await openDocument('\uFEFF' + JSON.stringify(JSON.parse(checked), null, 2))).checked).toBe(
+      true,
+    )
+    expect((await openDocument(text)).checked).toBe(false)
+    expect((await openDocument(JSON.stringify(legacy()))).checked).toBe(false)
+    await expect(openDocument(checked.replace('🎹', '🎧'))).rejects.toBeInstanceOf(IntegrityError)
+    await expect(
+      openDocument(checked.replace(/"sha256":"[^"]+"/, '"sha256":null')),
+    ).rejects.toBeInstanceOf(IntegrityError)
+  })
   it('两次新增、关闭重开、改一笔并撤销，备份还原到空白库', async () => {
     const { driver, repo, snapshot, name } = await newJournal()
     const a = entry('a', { eff: 0.8 }),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { type Body, type Key, type Version, statFields, type StatKey } from '../domain/model'
-import { fmt, statusText } from '../domain/journal'
+import type { Body, Key, Version } from '../domain/model'
+import { describePlan } from '../ui/conflicts'
 import { configured } from '../sync/auth'
 import { ask, close, journal, native, snapshot, busy } from '../ui/store'
 import {
@@ -66,55 +66,10 @@ function disconnectAsk() {
     },
   )
 }
-function describe(item: Body | null) {
-  if (!item) return '已删除'
-  const db = journal.value
-  switch (item.kind) {
-    case 'entry':
-      return [
-        db.acts.get(item.a)?.name,
-        item.date,
-        fmt(item.min),
-        item.eff !== 1 ? '有效度 ' + item.eff : '',
-        item.pos === null ? '' : '进度 ' + item.pos,
-        item.note,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    case 'correction':
-      return [db.acts.get(item.a)?.name, item.date, '进度 ' + item.pos].filter(Boolean).join(' · ')
-    case 'activity':
-      return [
-        item.name,
-        db.cats.get(item.cat)?.name,
-        statusText[item.status],
-        '第 ' + item.rounds.length + ' 遍',
-        item.unit ? '总量 ' + (item.total ?? '未设') + item.unit : '',
-        item.step ? item.step + ' 分钟' : '跟随全局',
-        item.eff ? '启用有效度' : '关闭有效度',
-        item.pin ? '置顶' : '不置顶',
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    case 'category':
-      return [item.name, item.icon, item.color].join(' · ')
-    case 'combo':
-      return [
-        item.name,
-        ...item.cats.map((c) => db.cats.get(c)?.name || '新增分类'),
-        ...item.ids.map((id) => db.acts.get(id)?.name || '新增活动'),
-      ].join(' · ')
-    case 'preferences':
-      return [
-        item.step + ' 分钟',
-        item.groups ? '按分类' : '按活动',
-        ...Object.keys(statFields).map((key) => {
-          const k = key as StatKey
-          return statFields[k][2].find((o) => o[0] === item.stats[k])?.[1]
-        }),
-      ].join(' · ')
-  }
-}
+const describe = computed(() => (review.value ? describePlan(review.value.plan) : () => ''))
+const activityConflict = computed(() =>
+  review.value?.plan.conflicts.some((c) => c.key.startsWith('activity/')),
+)
 function kind(row: Version) {
   return labels[row.key.split('/')[0] as Body['kind']]
 }
@@ -168,9 +123,7 @@ function decide() {
     </p>
     <div v-if="drive.stage === 'confirm'" class="nl-cloud-confirm">
       <p>
-        将本机的 {{ journal.activities.length }} 项活动、{{
-          journal.entries.length
-        }}
+        将本机的 {{ journal.activities.length }} 项活动、{{ journal.entries.length }}
         笔记录及偏好与此账号双向合并。相同记录的删除也会同步，冲突时由你选择。
       </p>
       <p>建议先导出独立备份。关联后，本机这份手记只允许与该账号同步。</p>
@@ -210,7 +163,10 @@ function decide() {
           >
         </label>
       </fieldset>
-      <p>只保留每项选中的版本。未确认前可以继续在本机记录。</p>
+      <p v-if="activityConflict">
+        本遍时长和进度仅统计无冲突的记录。若两端各自重开，所选版本作为当前一遍，其他遍仍保留。
+      </p>
+      <p>每项采用你选中的版本。未确认前可以继续在本机记录。</p>
       <button
         class="nl-pri nl-full"
         data-act="drive:resolve"

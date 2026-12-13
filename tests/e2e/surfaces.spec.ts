@@ -49,6 +49,25 @@ const shot = async (p: Page, name: string) => {
   if (process.env.NIANLUN_REVIEW)
     await p.screenshot({ path: 'artifacts/review/' + name + '.png', animations: 'disabled' })
 }
+test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({ page: p }) => {
+  await p.setViewportSize({ width: 568, height: 320 })
+  await boot(p)
+  await act(p, 'quick').click()
+  await dialog(p).locator('[name=name]').fill('阅读')
+  await dialog(p).locator('[name=unit]').fill('页')
+  await dialog(p).locator('[name=eff]').check()
+  await submit(p)
+  for (const selector of ['.nl-dials', '#nl-pos', '[name=note]', '#nl-save-entry']) {
+    await expect(dialog(p).locator(selector)).toBeInViewport({ ratio: 0.99 })
+  }
+  await overflow(p)
+  await shot(p, '568-landscape')
+  await dialog(p).locator('#nl-pos').fill('13')
+  await p.setViewportSize({ width: 320, height: 568 })
+  await expect(dialog(p).locator('#nl-pos')).toHaveValue('13')
+  await record(p, 20, '旋转')
+  await expect(p.locator('.nl-entry')).toContainText('旋转')
+})
 for (const [width, height, color] of [
   [320, 640, 'dark'],
   [360, 780, 'light'],

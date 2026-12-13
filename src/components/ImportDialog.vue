@@ -11,6 +11,10 @@ const base = snapshot.value!
     <dl class="nl-preview">
       <dt>来源</dt>
       <dd>{{ preview.source }}</dd>
+      <template v-if="preview.checked !== undefined">
+        <dt>文件校验</dt>
+        <dd>{{ preview.checked ? 'SHA-256 一致' : '文件未附校验值，已检查格式' }}</dd>
+      </template>
       <template v-if="preview.created"
         ><dt>导出时间</dt>
         <dd>

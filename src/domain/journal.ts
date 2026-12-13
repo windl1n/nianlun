@@ -31,7 +31,7 @@ export function matches(query: string, ...fields: string[]) {
 }
 type Event = Entry | Correction
 const cmpId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-function byTime(a: Event, b: Event) {
+export function byTime(a: Event, b: Event) {
   // Concurrent devices may record at the same millisecond under different locales.
   return cmpId(b.date, a.date) || b.ord - a.ord || cmpId(b.id, a.id) || cmpId(b.kind, a.kind)
 }

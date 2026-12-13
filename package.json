@@ -20,6 +20,8 @@
     "test:avd": "node tests/android/record.mjs && node tests/android/transfer.mjs",
     "test:avd:ui": "node tests/android/matrix.mjs",
     "test:avd:reload": "node tests/android/reload.mjs",
+    "test:avd:minified": "node tests/android/minified.mjs",
+    "test:avd:display": "node tests/android/display.mjs",
     "test:avd:sync": "node tests/android/no-play.mjs && node tests/android/cloud.mjs",
     "test:install": "node tests/install.mjs",
     "preview": "vite preview",

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_BYTES, decodeFile, exportFile } from '../domain/backup'
+import { MAX_BYTES, openDocument, protectFile, exportFile } from '../domain/backup'
 import { uid, type Rows } from '../domain/model'
 import { SyncError, type Cloud, type Replica } from './service'
 
@@ -133,11 +133,13 @@ async function identify(token: string, send: Request, signal: AbortSignal): Prom
   const label = user.emailAddress || 'Google 账号 · ' + owner.slice(0, 8)
   return { owner, label }
 }
-function payload(rows: Rows, owner: string, writer: string) {
+async function payload(rows: Rows, owner: string, writer: string) {
   let text: string
   try {
     const base = exportFile(rows)
-    text = base.slice(0, -1) + ',"drive":' + JSON.stringify({ version: 1, owner, writer }) + '}'
+    text = await protectFile(
+      base.slice(0, -1) + ',"drive":' + JSON.stringify({ version: 1, owner, writer }) + '}',
+    )
   } catch {
     throw invalid()
   }
@@ -145,11 +147,11 @@ function payload(rows: Rows, owner: string, writer: string) {
   if (data.size > MAX_BYTES) throw invalid()
   return data
 }
-function decode(text: string, owner: string, actor: string) {
+async function decode(text: string, owner: string, actor: string) {
   const { drive } = parse(header, text)
   if (drive.writer !== actor || drive.owner !== owner) throw invalid()
   try {
-    return decodeFile(text).rows
+    return (await openDocument(text)).rows
   } catch {
     throw invalid()
   }
@@ -204,7 +206,7 @@ export async function openDrive(
           continue
         }
         const result = await call(s, api + '/files/' + file.id + '?alt=media', {}, MAX_BYTES)
-        const replica = { fileId: file.id, actor, rows: decode(result.text, account.owner, actor) }
+        const replica = { fileId: file.id, actor, rows: await decode(result.text, account.owner, actor) }
         replicas.push(replica)
         if (tag) cache.set(file.id, { tag, replica })
       }
@@ -214,7 +216,7 @@ export async function openDrive(
     async write(actor, id, rows, s) {
       if (!actorId.safeParse(actor).success || (id !== undefined && !fileId.safeParse(id).success))
         throw invalid()
-      const body = payload(rows, account.owner, actor)
+      const body = await payload(rows, account.owner, actor)
       const method = id ? 'PATCH' : 'POST'
       const url = upload + (id ? '/' + id : '')
       const metadata = JSON.stringify(

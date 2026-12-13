@@ -1,4 +1,11 @@
-import { decodeFile, exportFile, MAX_BYTES, preview } from '../domain/backup'
+import {
+  openDocument,
+  protectFile,
+  IntegrityError,
+  exportFile,
+  MAX_BYTES,
+  preview,
+} from '../domain/backup'
 import { nativeJournal } from '../storage/android'
 import { demo, busy, failure, inform, native, open, repository, today } from './store'
 
@@ -8,7 +15,7 @@ export async function download() {
   failure.value = null
   try {
     const state = await repository().driver.read()
-    const text = exportFile(state.rows)
+    const text = await protectFile(exportFile(state.rows))
     const filename =
       '年轮备份-' +
       today.value +
@@ -44,11 +51,16 @@ export async function chooseFile(event: Event) {
   }
   busy.value = true
   try {
-    const info = decodeFile(await file.text())
+    const info = await openDocument(
+      new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
+    )
     open({ type: 'import', preview: info })
-  } catch {
+  } catch (error) {
     failure.value = {
-      message: '无法读取这份备份。请检查文件是否完整、是否为受支持的年轮 JSON。当前手记未改动。',
+      message:
+        (error instanceof IntegrityError
+          ? error.message
+          : '无法读取这份备份。请检查文件是否完整、是否为受支持的年轮 JSON。') + '当前手记未改动。',
     }
   } finally {
     busy.value = false

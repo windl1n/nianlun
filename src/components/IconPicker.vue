@@ -1,26 +1,9 @@
 <script setup lang="ts">
 import { shapes, type Activity } from '../domain/model'
 import { Icon } from '../ui/icons'
+import { shapeLabels as labels } from '../ui/appearance'
 defineProps<{ name: string }>()
 const value = defineModel<Activity['icon']>({ required: true })
-const labels = [
-  '钢琴',
-  '书本',
-  '动画',
-  '写作',
-  '游戏',
-  '吉他',
-  '运动',
-  '休闲',
-  '语言',
-  '植物',
-  '健身',
-  '绘画',
-  '耳机',
-  '摄影',
-  '电脑',
-  '音乐',
-]
 </script>
 <template>
   <div class="nl-icon-pick" aria-label="选择图标">

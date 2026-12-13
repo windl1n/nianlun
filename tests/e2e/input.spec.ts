@@ -1,0 +1,84 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import { test, expect, boot, nav, act, dialog, createPiano, submit, sum } from './fixtures'
+import type { Page } from '@playwright/test'
+
+const wheel = (p: Page, which: 'eff' | 'min') => p.locator('[data-wheel=' + which + '] .nl-scroll')
+test.describe('滚轮触摸', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
+  test('手势移动时长和有效度滚轮，新一笔只沿用时长', async ({ page: p }) => {
+    await boot(p)
+    await createPiano(p, true)
+    const cdp = await p.context().newCDPSession(p)
+    async function swipe(which: 'min' | 'eff', direction: 1 | -1) {
+      const el = wheel(p, which)
+      await expect(el).toBeInViewport({ ratio: 0.98 })
+      const box = await el.boundingBox()
+      if (!box) throw Error('Wheel not visible')
+      // A slow, single-notch drag followed by a brief hold, without a fling.
+      for (let i = 0; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [
+            { x: box.x + box.width / 2, y: box.y + box.height / 2 + (32 - i * 8) * direction },
+          ],
+        })
+        await delay(36)
+      }
+      await delay(140)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect
+        .poll(() =>
+          el.evaluate((scroller) => {
+            const selected = scroller.querySelector('.sel')!.getBoundingClientRect()
+            const bounds = scroller.getBoundingClientRect()
+            return Math.abs((selected.top + selected.bottom - bounds.top - bounds.bottom) / 2)
+          }),
+        )
+        .toBeLessThan(1)
+    }
+    await expect(wheel(p, 'min').locator('.sel')).toHaveText('10')
+    await swipe('min', 1)
+    await expect(wheel(p, 'min').locator('.sel')).toHaveText('20')
+    await swipe('eff', -1)
+    await expect(wheel(p, 'eff').locator('.sel')).toHaveText('0.9')
+    await expect(dialog(p).locator('#nl-save-entry')).toHaveText('记录 20 分钟')
+    await submit(p)
+    await expect(sum(p)).toHaveText('20')
+    await p.locator('.nl-cell.chosen').click()
+    await expect(wheel(p, 'min').locator('.sel')).toHaveText('20')
+    await expect(wheel(p, 'eff').locator('.sel')).toHaveText('1.0')
+    await submit(p)
+    await nav(p, 'ring')
+    await act(p, 'weight:e').click()
+    await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '38')
+  })
+})
+test('鼠标滚动、拖动和键盘调整时长，边界选中值与保存一致', async ({ page: p }) => {
+  await boot(p)
+  await createPiano(p, true)
+  const time = wheel(p, 'min')
+  const sel = time.locator('button[aria-pressed=true]')
+  await sel.hover()
+  await p.mouse.wheel(0, 120)
+  await expect(sel).toHaveText('20')
+  const box = await sel.boundingBox()
+  if (!box) throw Error('Wheel not visible')
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width / 2, box.y - box.height / 2, { steps: 8 })
+  await p.mouse.up()
+  await expect(sel).toHaveText('30')
+  await sel.press('End')
+  await expect(sel).toHaveText('1440')
+  await sel.press('ArrowDown')
+  await expect(sel).toHaveText('1440')
+  await sel.press('Home')
+  await expect(sel).toHaveText('10')
+  await sel.press('ArrowUp')
+  await expect(sel).toHaveText('10')
+  await sel.press('ArrowDown')
+  await expect(sel).toHaveText('20')
+  await expect(sel).toBeFocused()
+  await submit(p)
+  await expect(sum(p)).toHaveText('20')
+})

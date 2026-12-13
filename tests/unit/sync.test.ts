@@ -16,6 +16,7 @@ import {
   SyncError,
 } from '../../src/sync/service'
 import { entry, fixture } from '../fixtures'
+import { describePlan } from '../../src/ui/conflicts'
 
 class Storage implements Cloud {
   owner = 'owner-A'
@@ -280,13 +281,18 @@ describe('分设备双向同步', () => {
     ] as const) {
       const x: Activity = (await d.db()).activity('p')
       await d.edit(
-        { ...x, rounds: [...x.rounds, id] },
+        { ...x, unit: '页', total: 100, rounds: [...x.rounds, id] },
         entry(id, { round: id, pos: id === 'a' ? 2 : 3 }),
       )
     }
     await a.ok()
     const review = await b.sync()
     if (review.type !== 'review') throw Error('Expected review')
+    const summary = describePlan(review.plan)
+    const descriptions = review.plan.conflicts[0].options.map((o) => summary(o.row.value))
+    expect(descriptions[0]).toContain('第 2 遍 · 本遍 20分钟 · 进度 3 / 100 页')
+    expect(descriptions[1]).toContain('进度 2 / 100 页')
+    expect(descriptions[1]).toContain('钢琴图标 · 松绿')
     await saveReview(b.repo, review, new Map<Key, number>([['activity/p', 0]]))
     await b.ok()
     await a.ok()

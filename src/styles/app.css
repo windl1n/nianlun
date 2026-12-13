@@ -139,3 +139,65 @@ html:has(dialog[open]) {
     font-size: 13px;
   }
 }
+/* On short landscape screens the wheel used to take the full scroll area,
+   making the note and submit controls difficult to reach without spinning it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  @container (min-width: 525px) {
+    #treediary .nl-dialog.nl-record {
+      width: min(700px, 100%);
+      max-height: 98dvh;
+      margin: auto;
+      border-radius: 18px;
+      padding: 12px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+    }
+    #treediary .nl-dialog.nl-record::before {
+      display: none;
+    }
+    #treediary .nl-record > form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(250px, 1.16fr);
+      gap: 10px 20px;
+      align-items: center;
+    }
+    #treediary .nl-record :is(.nl-modal-title, .nl-error-card) {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    #treediary .nl-record .nl-dials {
+      width: 100%;
+      margin: 0;
+      gap: 8px;
+      grid-column: 1;
+      grid-row: 2 / span 3;
+    }
+    #treediary .nl-record:has(.nl-pos) .nl-dials {
+      grid-row-end: span 4;
+    }
+    #treediary .nl-record .nl-dial {
+      --row: 46px;
+      margin-top: 4px;
+    }
+    #treediary .nl-record .nl-dial-wrap.small {
+      flex: 0.7;
+    }
+    #treediary .nl-record :is(.nl-meta-row, .nl-pos, .nl-note-field, .nl-submit-row) {
+      grid-column: 2;
+      margin: 0;
+      min-width: 0;
+    }
+    #treediary .nl-record .nl-meta-row > span {
+      overflow-wrap: anywhere;
+    }
+    #treediary .nl-record .nl-pos {
+      gap: 5px;
+      padding-inline: 8px;
+    }
+    #treediary .nl-record .nl-pos > span {
+      max-width: 4em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
