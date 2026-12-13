@@ -12,10 +12,10 @@
 
 ```powershell
 . ./scripts/env.ps1
-npm run preview -- --host localhost --port 4173 --strictPort
+npm run preview
 ```
 
-打开 [本机年轮](http://localhost:4173/nianlun/)。首次加载后在设置里确认「离线资源已就绪」，再试断网。浏览器给出安装入口时可在设置中点「安装应用」。用相同浏览器资料、主机名和端口重开。双击 `dist/index.html` 无法替代本地 HTTP 服务。按 Ctrl+C 可停止预览。
+打开 [本机年轮](http://localhost:4173/nianlun/)。服务只监听本机 IPv4。请一直使用这个链接，终端显示的 `127.0.0.1` 与 `localhost` 在浏览器里有各自的手记。首次加载后在设置里确认「离线资源已就绪」，再试断网。浏览器给出安装入口时可在设置中点「安装应用」。重新打开时保持浏览器资料和端口不变。双击 `dist/index.html` 无法替代本地 HTTP 服务。按 Ctrl+C 可停止预览。
 
 **Android**　本机构建文件在 `artifacts/android/`。供试用的是 `nianlun-0.4.0-debug.apk`，包名 `app.nianlun.trial`，使用调试签名。安装前核对同名 `.sha256` 文件并保存独立备份。未签名候选包不能直接安装。不要用调试包代替正式发行版。
 
@@ -23,7 +23,7 @@ npm run preview -- --host localhost --port 4173 --strictPort
 
 | 页面 | 常用操作 |
 | --- | --- |
-| 记录 | 周矩阵、按日期回看的流水、修改、删除与撤销。手机滚动时收起悬浮加号 |
+| 记录 | 周矩阵、按日期回看的流水、修改、删除与撤销。手机滚动时收起悬浮加号。矮窗口用顶部「记一笔」 |
 | 活动 | 分类、跨状态搜索、独立时间单位和有效度、暂停或完成、修正进度、再来一遍 |
 | 年轮 | 月轮、十二月轮、年轮、历年。查看原始或有效时长，临时筛选或保存组合 |
 | 设置 | 时间单位、九项统计显示偏好、数据备份、示例、更新与可选同步。手机从齿轮进入 |
@@ -48,6 +48,8 @@ npm run test:install
 npm run android:debug
 npm run android:candidate
 ```
+
+`npm run review` 可在构建后生成本机视觉对照页 `artifacts/review/index.html`。直接打开该文件就能并排查看手机和桌面截图。
 
 `npm run dev` 用于界面开发。离线与升级请用生产构建加预览服务检查。缺少 Chromium 时执行 `npx playwright install chromium`。Android 命令需要事先安装完整 JDK 和 SDK。Web 工程不依赖 Android SDK。
 

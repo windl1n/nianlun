@@ -20,7 +20,9 @@ async function week(name) {
   return screen
     .extract({
       left: margin,
-      top: Math.round(112 * density),
+      // The 568px-tall viewport has a more compact header. Keep the
+      // whole sample within the week, above the animated forest.
+      top: Math.round((width === 720 ? 88 : 112) * density),
       width: width - 2 * margin,
       height: Math.round(190 * density),
     })

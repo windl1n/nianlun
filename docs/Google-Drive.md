@@ -6,7 +6,7 @@
 
 1. 准备一个专用于测试的 Google Cloud 项目，启用 Drive API，按 [创建凭据](https://developers.google.com/workspace/guides/create-credentials) 配置受众、测试用户、应用资料和 OAuth 客户端。Android 和网页必须使用同一个 Cloud 项目。测试账号只使用虚构手记。
 2. Web 客户端类型选 Web 应用。授权 JavaScript 来源填 `http://localhost:4173`，如实际使用其他主机或端口，按实际来源单独登记。来源不含路径或哈希。部署后来源示例为 `https://<账号>.github.io`，应用网页可位于其 `/nianlun/` 路径。见 [Web 授权设置](https://developers.google.com/identity/oauth2/web/guides/setup)。
-3. 将**公开 Web Client ID** 写入本机 `.env.local` 的 `VITE_GOOGLE_CLIENT_ID`。可从 [空白样例](../.env.example) 复制。重新执行 `npm run build` 和 `npm run preview -- --host localhost --port 4173 --strictPort`，打开 [本地试用页](http://localhost:4173/nianlun/)。如果旧版本已缓存，到「设置 → 离线与更新」检查并更新。无需任何客户端密钥、密码或刷新令牌。不要在聊天、代码或构建变量里粘贴这些凭据。
+3. 将**公开 Web Client ID** 写入本机 `.env.local` 的 `VITE_GOOGLE_CLIENT_ID`。可从 [空白样例](../.env.example) 复制。重新执行 `npm run build` 和 `npm run preview`，打开 [本地试用页](http://localhost:4173/nianlun/)。如果旧版本已缓存，到「设置 → 离线与更新」检查并更新。无需任何客户端密钥、密码或刷新令牌。不要在聊天、代码或构建变量里粘贴这些凭据。
 4. Android 客户端使用试用包名 `app.nianlun.trial`。本机当前调试证书 SHA-1 为 `CE:AF:91:CC:45:02:50:5C:5A:46:2C:B5:B9:F6:34:48:0B:A3:AA:63`。重新生成证书或换到其他开发机后，按实际 APK 重新核对。Android 端使用 [Google Identity 的 AuthorizationClient](https://developers.google.com/identity/authorization/android)，依赖 Google Play 服务。原生流程按包名和证书匹配，不需要把 Web 端的私密值写入 APK。
 5. 公开登录前需要单独核查 OAuth 生产受众、应用主页、隐私说明、支持渠道和 [品牌与域名验证要求](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)。不能预先假定共享父域满足验证条件。候选正式包使用实际分发证书的指纹。
 

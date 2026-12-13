@@ -131,7 +131,6 @@ html:has(dialog[open]) {
   #treediary .nl-empty {
     text-align: center;
   }
-  /* Leave the middle clear for the fixed quick-entry action. */
   #treediary .nl-stream-end {
     display: flex;
     gap: 12px;
@@ -249,6 +248,80 @@ html:has(dialog[open]) {
   @container (max-width: 359px) {
     #treediary .nl-stream .nl-empty button svg:not(#nl-stats-graph) {
       display: none;
+    }
+  }
+}
+
+/* The scrolling area ends above quick entry. The floating button can
+   disappear on scroll and reappear without obscuring a cell or a note. */
+@media (height > 520px) {
+  @container (max-width: 640px) {
+    #treediary .nl-app[data-page='home'] {
+      height: calc(100% - var(--fab-lift) - var(--fab-size) - 5px);
+    }
+    #treediary [data-page='home'] nav {
+      height: calc(72px + env(safe-area-inset-bottom));
+    }
+    #treediary [data-page='home'] nav [data-act='page:activities'] {
+      margin-top: 23px;
+    }
+    #treediary [data-page='home'] nav::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      bottom: calc(100% + 33px);
+      width: 100%;
+      height: 10px;
+      background: linear-gradient(transparent, var(--bg));
+    }
+  }
+}
+@media (max-height: 664px) {
+  @container (max-width: 640px) {
+    #treediary .nl-bar {
+      height: 54px;
+    }
+    #treediary [data-page='home'] .nl-main {
+      padding-top: 8px;
+    }
+    #treediary .nl-week {
+      --row-h: 40px;
+      padding-block: 9px 6px;
+    }
+    #treediary .nl-matrix-head {
+      margin-bottom: 5px;
+    }
+    #treediary .nl-home {
+      gap: 9px;
+    }
+    #treediary .nl-stream .nl-empty {
+      padding: 5px 0 0;
+    }
+    #treediary .nl-stream .nl-empty button {
+      min-height: 36px;
+    }
+  }
+}
+/* In a short window the same action fits next to the settings button. */
+@media (max-height: 520px) {
+  @container (max-width: 640px) {
+    #treediary .nl-app[data-page='home'] {
+      height: calc(100% - 48px - env(safe-area-inset-bottom));
+    }
+    #treediary .nl-fab {
+      display: none;
+    }
+    #treediary [data-page='home'] .nl-head-add {
+      display: inline-flex;
+      height: 42px;
+      margin-right: 6px;
+    }
+    #treediary nav {
+      height: calc(48px + env(safe-area-inset-bottom));
+    }
+    #treediary nav button {
+      flex-direction: row;
+      gap: 6px;
     }
   }
 }

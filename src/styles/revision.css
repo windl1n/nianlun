@@ -337,7 +337,8 @@
 }
 @container (max-width:640px) {
   #treediary .nl-app {
-    --fab-lift: calc(env(safe-area-inset-bottom) + 79px);
+    --fab-size: 50px;
+    --fab-lift: calc(env(safe-area-inset-bottom) + 51px);
   }
   #treediary nav [data-act='page:settings'],
   #treediary .nl-head-add {
@@ -366,11 +367,11 @@
   #treediary .nl-fab {
     display: flex;
     position: fixed;
-    z-index: 15;
+    z-index: 22;
     left: 50%;
     bottom: var(--fab-lift);
-    width: 54px;
-    height: 54px;
+    width: var(--fab-size);
+    height: var(--fab-size);
     border-radius: 50%;
     color: var(--stext);
     background: var(--solid);
@@ -395,8 +396,8 @@
     transform: translate(-50%, 14px) scale(0.82);
     pointer-events: none;
   }
-  #treediary .nl-main {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 148px);
+  #treediary [data-page='home'] .nl-main {
+    padding-bottom: 12px;
   }
   #treediary .nl-forest-graph {
     width: 50px;

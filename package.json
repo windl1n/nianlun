@@ -25,6 +25,7 @@
     "test:avd:minified": "node tests/android/minified.mjs",
     "test:avd:display": "node tests/android/display.mjs",
     "test:avd:sync": "node tests/android/no-play.mjs && node tests/android/cloud.mjs",
+    "test:preview": "node tests/preview.mjs",
     "test:install": "node tests/install.mjs",
     "test:restart": "node tests/restart.mjs",
     "review": "node scripts/review.mjs",

@@ -23,7 +23,9 @@ const modes = {
 }
 const screens = ['320-dark', '360-light', '390-dark', '640-light', '768-dark', '1024-light', '1440-dark']
 const small = ['320x568', '320x640', '360x568', '375x630', '360x708', '392x735', '390x780']
+const compact = ['592x336', '568x320', '480x320', '320x480', '640x520']
 const files = [
+  ...compact.map((size) => 'compact-' + size),
   ...screens.flatMap((size) => Object.keys(modes).map((mode) => size + '-' + mode)),
   ...small.flatMap((size) => ['empty-' + size, 'two-' + size]),
   '568-landscape',
@@ -100,6 +102,7 @@ ul{padding-left:20px}li{margin:8px 0}
 </main>
 <details><summary>检查悬浮按钮、横屏和手机预览</summary>
 <ul>${small.map((size) => `<li>${size.replace('x', ' × ')}　${link('empty-' + size, '空白手记')}　${link('two-' + size, '记完两笔')}</li>`).join('')}
+${compact.map((size) => `<li>${link('compact-' + size, size.replace('x', ' × ') + ' 周表与顶部录入')}</li>`).join('')}
 <li>${link('568-landscape', '568 × 320 横屏录入')}</li>
 <li>${link('1440-dark-preview', '桌面内的手机预览')}</li></ul></details>
 <script>

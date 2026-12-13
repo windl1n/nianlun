@@ -68,6 +68,95 @@ test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({
   await record(p, 20, '旋转')
   await expect(p.locator('.nl-entry')).toContainText('旋转')
 })
+test('矮窗口的周表七个格可直接点击，记一笔与设置入口独立', async ({ page: p }) => {
+  await p.setViewportSize({ width: 592, height: 336 })
+  await boot(p)
+  await createPiano(p)
+  await record(p, 20)
+  await p.clock.fastForward(7000)
+  for (const [width, height] of [
+    [592, 336],
+    [568, 320],
+    [480, 320],
+    [320, 480],
+    [640, 520],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await expect(p.locator('.nl-fab')).toBeHidden()
+    await expect(p.locator('.nl-head-add')).toBeInViewport({ ratio: 1 })
+    await expect(p.locator('nav')).toBeInViewport({ ratio: 1 })
+    await overflow(p)
+    await shot(p, 'compact-' + width + 'x' + height)
+    const cells = p.locator('.nl-cell')
+    await expect(cells).toHaveCount(7)
+    const covered = await cells.evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const b = node.getBoundingClientRect()
+          return !node.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+        })
+        .map((node) => node.getAttribute('data-act')),
+    )
+    expect(covered, width + '×' + height).toEqual([])
+    await cells.nth(2).click()
+    await expect(dialog(p).locator('[name=date]')).toHaveValue('2026-12-09')
+    await act(p, 'close').click()
+    await act(p, 'quick').click()
+    await expect(dialog(p)).toBeVisible()
+    await act(p, 'close').click()
+    await nav(p, 'settings')
+    await nav(p, 'home')
+  }
+})
+test('长周表与流水滚动停下时，悬浮加号不挡正文和活动入口', async ({ page: p }) => {
+  await boot(p)
+  await demo(p)
+  const button = p.locator('.nl-fab')
+  for (const [width, height] of [
+    [320, 568],
+    [320, 640],
+    [360, 568],
+    [375, 630],
+    [390, 780],
+    [640, 760],
+  ]) {
+    await p.setViewportSize({ width, height })
+    for (const distance of [0, 82, 250, 900]) {
+      // A scrollTop assignment can return before the browser dispatches scroll.
+      // Wait for the event before checking that the floating action came back.
+      await p.locator('.nl-app').evaluate(async (el, d) => {
+        const before = el.scrollTop
+        el.scrollTop = d
+        if (before !== el.scrollTop)
+          await new Promise<void>((resolve) =>
+            el.addEventListener('scroll', () => resolve(), { once: true }),
+          )
+      }, distance)
+      await p.clock.fastForward(350)
+      await expect(p.locator('.nl-app')).not.toHaveClass(/nl-scrolling/)
+      await expect(button).toHaveCSS('opacity', '1')
+      await expect(button).toBeInViewport({ ratio: 1 })
+      const frame = await button.evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        const main = document.querySelector('.nl-app')!.getBoundingClientRect()
+        const tab = document.querySelector('nav [data-act="page:activities"]')!.getBoundingClientRect()
+        return {
+          center: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
+          contentEndsBeforeButton: main.bottom <= b.top,
+          tabBelowButton: tab.top >= b.bottom,
+        }
+      })
+      expect(frame, width + '×' + height + ' @ ' + distance).toEqual({
+        center: true,
+        contentEndsBeforeButton: true,
+        tabBelowButton: true,
+      })
+    }
+    await nav(p, 'activities')
+    await expect(p.locator('.nl-act-row').first()).toBeVisible()
+    await nav(p, 'home')
+  }
+})
 test('小屏空白手记和两笔后的末行文字不被居中加号遮住', async ({ page: p }) => {
   await boot(p)
   const sizes = [

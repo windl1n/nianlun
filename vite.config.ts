@@ -12,6 +12,10 @@ export default defineConfig(({ mode }) => {
     throw new Error('NIANLUN_BASE 必须为静态站点路径，如 /nianlun/')
   return {
     base,
+    // On Windows "localhost" may select an inaccessible IPv6 loopback.
+    // Keep the preview port fixed so a restart cannot silently switch journals.
+    server: { host: '127.0.0.1' },
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true },
     ...(android ? { define: { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': 'undefined' } } : {}),
     plugins: [vue(), notices(android), !android && pwa(base)],
     build: { outDir: android ? 'dist-android' : 'dist', target: 'es2020' },
