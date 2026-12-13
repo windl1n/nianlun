@@ -75,6 +75,7 @@ test('跨周默认日期跟随本地时钟，手动补记不变', async ({ page:
   await expect(p.locator('.nl-date.chosen b')).toHaveText('14')
   await p.locator('.nl-cell.chosen').click()
   await date.fill('2026-12-10')
+  await expect(dialog(p).locator('.nl-date-pick')).toContainText('12月10日')
   await p.clock.fastForward(86400000)
   await expect(date).toHaveValue('2026-12-10')
   await record(p, 20, '补记')

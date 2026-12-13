@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from './schema'
 import { validDate } from './calendar'
 import { Journal } from './journal'
 import {

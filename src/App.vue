@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { App as MobileApp } from '@capacitor/app'
 import { startDrive } from './ui/cloud'
 import { Icon } from './ui/icons'
@@ -64,6 +64,22 @@ function add() {
 }
 function reload() {
   location.reload()
+}
+// Only register a close warning during a real local commit. The browser
+// decides whether it can show a prompt. Do not delay ordinary navigation.
+if (!native) {
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault()
+    event.returnValue = true
+  }
+  watch(
+    () => busy.value && !demo.value,
+    (pending) => {
+      if (pending) window.addEventListener('beforeunload', warn)
+      else window.removeEventListener('beforeunload', warn)
+    },
+    { flush: 'sync' },
+  )
 }
 onMounted(async () => {
   // A blocked browser database or a lost WebView callback must not strand

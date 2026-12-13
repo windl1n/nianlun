@@ -105,7 +105,13 @@ export class GoogleMock {
         )
         if (response)
           res.writeHead(response.status, { 'Content-Type': 'application/json' }).end(response.body)
-        else res.destroy()
+        else {
+          // Simulate loss after the server has committed the write. Deliver
+          // response headers first to prevent a browser transport retry from
+          // turning a single test POST into two requests.
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '24' })
+          res.write('{"id":', () => res.destroy())
+        }
       } catch (error) {
         this.errors.push(String(error))
         res.destroy()

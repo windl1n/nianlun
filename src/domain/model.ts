@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from './schema'
 import { validDate } from './calendar'
 
 export const steps = [1, 5, 10, 15, 20, 25, 30, 45, 60] as const

@@ -23,7 +23,17 @@ jobs:
         with:
           distribution: corretto
           java-version: '21'
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0'
+      - name: Prepare Android build tools
+        shell: bash
+        run: |
+          cli="$ANDROID_HOME/cmdline-tools/latest/bin/android"
+          if [[ -x "$cli" ]]; then
+            for package in platforms/android-37.0 build-tools/37.0.0 build-tools/36.0.0; do
+              "$cli" --sdk="$ANDROID_HOME" sdk install "$package"
+            done
+          else
+            sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0'
+          fi
       - run: npm ci
       - run: npm test
       - run: npm run android:candidate

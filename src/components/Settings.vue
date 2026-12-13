@@ -29,14 +29,15 @@ const statGroups: StatKey[][] = [
 ]
 function stat<K extends StatKey>(key: K, raw: string) {
   const value = statFields[key][2].find(([v]) => String(v) === raw)?.[0] as Stats[K] | undefined
-  if (value !== undefined) void updatePrefs({ stats: { ...prefs.value.stats, [key]: value } })
+  if (value !== undefined)
+    void updatePrefs({ stats: { ...prefs.value.stats, [key]: value } }, '统计偏好已保存')
 }
 function reset() {
   void updatePrefs({ stats: readStats() }, '已恢复统计显示默认值', true)
 }
 </script>
 <template>
-  <div class="nl-solo">
+  <div class="nl-solo" :aria-busy="busy">
     <div class="nl-title"><h1>设置</h1></div>
     <section class="nl-block nl-set">
       <h2>记录偏好</h2>

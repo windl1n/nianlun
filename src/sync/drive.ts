@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../domain/schema'
 import { MAX_BYTES, openDocument, protectFile, exportFile } from '../domain/backup'
 import { uid, type Rows } from '../domain/model'
 import { SyncError, type Cloud, type Replica } from './service'

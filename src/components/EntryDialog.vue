@@ -102,6 +102,7 @@ function submit(copy = false) {
           :value="day"
           min="1901-01-01"
           :max="today"
+          @input="pick"
           @change="pick"
           @click="picker"
         />

@@ -25,6 +25,8 @@ test('九项偏好跨重开、临时覆盖与入口、有效度回退、重置�
   }
   for (const [key, value] of Object.entries(values))
     await p.locator('[data-pref=' + key + ']').selectOption(String(value))
+  await expect(p.locator('.nl-solo')).toHaveAttribute('aria-busy', 'false')
+  await expect(p.locator('.nl-note')).toContainText('统计偏好已保存')
   await p.reload()
   await expect(p.locator('#base-unit')).toHaveValue('5')
   await expect(p.locator('#by-cat')).toBeChecked()
