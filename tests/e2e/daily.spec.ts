@@ -14,14 +14,73 @@ import {
   demo,
 } from './fixtures'
 import { Journal } from '../../src/domain/journal'
-import { decodeFile } from '../../src/domain/backup'
-import { legacy } from '../fixtures'
+import { decodeFile, exportFile } from '../../src/domain/backup'
+import { legacy, fixture, entry, activities } from '../fixtures'
 import type { Page } from '@playwright/test'
 
 async function addFromMatrix(p: Page, day: number, min: number, note = '') {
   await p.locator('.nl-cell').nth(day).click()
   await record(p, min, note)
 }
+
+test('练琴、阅读和动画混合统计，原始 130、有效 124，单选动画仍计 40', async ({ page: p }) => {
+  await boot(p)
+  const piano = activities.find((a) => a.kind === 'activity' && a.id === 'p')
+  if (piano?.kind !== 'activity') throw Error('Piano missing')
+  const rows = fixture([
+    { kind: 'category', id: 'books', name: '读书', icon: 'book-open', color: 'blue' },
+    { ...piano, id: 'r', cat: 'books', name: '阅读', icon: 'book-open', color: 'blue' },
+    entry('practice', { min: 60, eff: 0.8 }),
+    entry('read', { a: 'r', min: 30, eff: 1.2 }),
+    entry('show', { a: 't', min: 40, eff: 0 }),
+  ])
+  await restoreJSON(p, exportFile(rows))
+  await nav(p, 'home')
+  await expect(sum(p)).toHaveText('130')
+  await nav(p, 'ring')
+  await act(p, 'mode:month').click()
+  await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '130')
+  await act(p, 'weight:e').click()
+  await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '124')
+  await expect(p.locator('.nl-fraction-raw')).toHaveAttribute('data-total', '130')
+  await p.locator('path[data-date="2026-12-13"]').dispatchEvent('click')
+  await expect(p.locator('.nl-brief')).toContainText('有效 2小时4分钟')
+  await act(p, 'query:fun').click()
+  await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '40')
+  await expect(act(p, 'weight:e')).toHaveCount(0)
+  await expect(p.locator('.nl-fraction-raw')).toHaveCount(0)
+  await nav(p, 'home')
+  await expect(
+    p.locator('.nl-table-row').filter({ hasText: '灵能百分百' }).locator('.nl-sum'),
+  ).toHaveText('40')
+})
+
+test('同日两次练琴，修改第二笔并撤销，周表与年轮时长同时变化', async ({ page: p }) => {
+  await boot(p)
+  await createPiano(p, true)
+  await dialog(p).getByRole('button', { name: '0.8 倍有效度' }).click()
+  await record(p, 20, '音阶')
+  await p.locator('.nl-cell.chosen').click()
+  await record(p, 20, '和弦')
+  await expect(sum(p)).toHaveText('40')
+  await expect(p.locator('.nl-entry')).toHaveCount(2)
+  await nav(p, 'ring')
+  await act(p, 'weight:e').click()
+  await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '36')
+  await nav(p, 'home')
+  const second = p.locator('.nl-entry').filter({ hasText: '和弦' })
+  await second.click()
+  await record(p, 10)
+  await expect(sum(p)).toHaveText('30')
+  await act(p, 'undo').click()
+  await expect(sum(p)).toHaveText('40')
+  await second.click()
+  await record(p, 10)
+  await nav(p, 'ring')
+  await act(p, 'weight:e').click()
+  await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '26')
+  await expect(p.locator('.nl-fraction-raw')).toHaveAttribute('data-total', '30')
+})
 
 test('七笔原始记录与 40 分钟月度补录，恢复后月轮、周表、活动一致', async ({ page: p }) => {
   await boot(p)

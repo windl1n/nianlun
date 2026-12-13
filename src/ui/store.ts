@@ -16,6 +16,7 @@ import { Conflict, Repository, put, type Snapshot, type Edit } from '../storage/
 import { AndroidDriver } from '../storage/android'
 import { IndexedDriver } from '../storage/indexed'
 import { DemoDriver } from '../storage/demo'
+import { examples } from '../domain/demo'
 import type { Preview } from '../domain/backup'
 
 export const native = Capacitor.isNativePlatform()
@@ -164,9 +165,8 @@ export async function switchDemo(show: boolean) {
   if (busy.value) return
   busy.value = true
   try {
-    const next = show
-      ? new Repository(new DemoDriver((await import('../domain/demo')).examples(today.value)))
-      : personal
+    // A previous tab must still open the demo when an update has replaced the offline cache.
+    const next = show ? new Repository(new DemoDriver(examples(today.value))) : personal
     const data = await next.driver.read()
     active = next
     demo.value = show

@@ -1,7 +1,18 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 export { expect }
-export const test = base.extend<{ errors: string[] }>({
+const avd = process.env.NIANLUN_TEST_AVD === '1'
+const runner = avd
+  ? base.extend({
+      page: async ({}, use) => {
+        const { appId, webView, cold } = await import('../android/device.mjs')
+        expect(appId).toBe('app.nianlun.trial.uitest')
+        cold()
+        await webView(use)
+      },
+    })
+  : base
+export const test = runner.extend<{ errors: string[] }>({
   errors: [
     async ({ page }, use) => {
       const errors: string[] = []
@@ -20,8 +31,20 @@ export const nav = async (p: Page, a: string) => act(p, 'page:' + a).click()
 export const dialog = (p: Page) => p.locator('dialog[open]').last()
 export const submit = async (p: Page) => dialog(p).locator('[type=submit]').click()
 export async function boot(p: Page, day = '2026-12-13T15:00:00+08:00') {
-  await p.clock.install({ time: new Date(day) })
-  await p.goto(process.env.NIANLUN_TEST_URL!)
+  const time = avd
+    ? await p.evaluate((local) => new Date(local).getTime(), day.slice(0, 19))
+    : new Date(day)
+  await p.clock.install({ time })
+  if (avd) {
+    // Android starts a fresh process per test. Navigation checks the updated
+    // local date, so no extra DevTools reload is needed to set the clock.
+    // Reset only the extra UI-test package, through the production import code.
+    await restoreJSON(
+      p,
+      JSON.stringify({ application: 'nianlun', format: 2, created: new Date().toISOString(), rows: [] }),
+    )
+    await nav(p, 'home')
+  } else await p.goto(process.env.NIANLUN_TEST_URL!)
   await expect(p.locator('.nl-week')).toBeVisible()
 }
 export async function createPiano(p: Page, eff = false) {
@@ -41,10 +64,52 @@ export async function record(p: Page, min: number, note = '') {
 }
 export async function file(p: Page) {
   await nav(p, 'settings')
+  if (avd) {
+    // Data exchange here stays in memory. transfer.mjs covers the system picker.
+    await p.evaluate(() => {
+      const cap = (
+        window as unknown as {
+          Capacitor: {
+            nativePromise: (plugin: string, method: string, data: { text: string }) => Promise<unknown>
+          }
+        }
+      ).Capacitor
+      const invoke = cap.nativePromise
+      cap.nativePromise = (plugin, method, data) => {
+        if (plugin === 'NianlunJournal' && method === 'saveDocument') {
+          cap.nativePromise = invoke
+          document.dispatchEvent(new CustomEvent('qa-export', { detail: data.text }))
+          return Promise.resolve({ saved: true })
+        }
+        return invoke.call(cap, plugin, method, data)
+      }
+    })
+    const [json] = await Promise.all([
+      p.evaluate(
+        () =>
+          new Promise<string>((resolve) =>
+            document.addEventListener('qa-export', (e) => resolve((e as CustomEvent).detail), {
+              once: true,
+            }),
+          ),
+      ),
+      act(p, 'download').click(),
+    ])
+    return json
+  }
   const [download] = await Promise.all([p.waitForEvent('download'), act(p, 'download').click()])
   return await readFile(await download.path(), 'utf8')
 }
 export async function choose(p: Page, text: string) {
+  if (avd) {
+    await p.locator('#nl-upload').evaluate((input: HTMLInputElement, text) => {
+      const data = new DataTransfer()
+      data.items.add(new File([text], 'fiction.json', { type: 'application/json' }))
+      input.files = data.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }, text)
+    return
+  }
   await p
     .locator('#nl-upload')
     .setInputFiles({ name: 'fiction.json', mimeType: 'application/json', buffer: Buffer.from(text) })

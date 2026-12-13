@@ -25,6 +25,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (providers.gradleProperty('nianlunUiTest').isPresent()) {
+                applicationIdSuffix = ".uitest"
+            }
+        }
         release {
             minifyEnabled = true
             shrinkResources = true

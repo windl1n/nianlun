@@ -1,9 +1,10 @@
-import { test, expect, nav, createPiano, record, sum } from './fixtures'
+import { test, expect, nav, createPiano, record, sum, dialog, act } from './fixtures'
 import { staticSite } from './serve.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 
 for (const base of ['/nianlun/', '/journal-test.v1/']) {
@@ -37,6 +38,10 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
         await p.goto(url)
         await expect(p.locator('.nl-week')).toBeVisible()
         await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+        const cdp = await context.newCDPSession(p)
+        const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+        expect(installabilityErrors.filter((err) => err.errorId !== 'in-incognito')).toEqual([])
+        await cdp.detach()
         const report = await p.evaluate(async () => {
           const reg = await navigator.serviceWorker.ready
           const manifestUrl = document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href
@@ -78,6 +83,10 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
         expect(report.assets.every((x) => x.startsWith(url) && !x.includes('?'))).toBeTruthy()
         await createPiano(p)
         await record(p, 20, '更新前')
+        const other = await context.newPage()
+        await other.goto(url)
+        await other.locator('.nl-cell.chosen').click()
+        await dialog(other).locator('[name=note]').fill('另一页的草稿')
         await nav(p, 'settings')
         await expect(p.getByText('离线资源已就绪')).toBeVisible()
         const worker = join(root, 'sw.js'),
@@ -91,7 +100,18 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
             '<head><meta name="site-update" content="ok">',
           ),
         )
-        await writeFile(worker, old.replace(/^const VERSION="[^"]+"/, 'const VERSION="release-two"'))
+        const revised = old.replace(/^const VERSION="[^"]+"/, 'const VERSION="release-two"')
+        const assets = JSON.parse(old.match(/ASSETS=(\[.*\])/)![1]) as string[]
+        const hashes = JSON.parse(old.match(/INTEGRITY=(\[.*\])/)![1]) as string[]
+        hashes[assets.indexOf('index.html')] =
+          'sha256-' +
+          createHash('sha256')
+            .update(await readFile(index))
+            .digest('base64')
+        await writeFile(
+          worker,
+          revised.replace(/INTEGRITY=\[.*\]/, 'INTEGRITY=' + JSON.stringify(hashes)),
+        )
         await p.getByRole('button', { name: '检查更新' }).click()
         await p.getByRole('button', { name: '立即更新' }).click()
         await expect(p.locator('meta[name=site-update]')).toHaveAttribute('content', 'ok')
@@ -100,6 +120,8 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
           expect.arrayContaining(['nianlun:/different/:test', 'nianlun:' + base + ':release-two']),
         )
         expect(await p.evaluate(() => caches.keys())).not.toContain(report.names[0])
+        await expect(dialog(other).locator('[name=note]')).toHaveValue('另一页的草稿')
+        await expect(other.locator('meta[name=site-update]')).toHaveCount(0)
         await nav(p, 'home')
         await expect(sum(p)).toHaveText('20')
         await expect(p.locator('.nl-entry')).toContainText('更新前')
@@ -112,6 +134,13 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
         await p.locator('.nl-cell.chosen').click()
         await record(p, 20, '离线更新后')
         await expect(sum(p)).toHaveText('40')
+        await record(other, 10, '另一页的草稿')
+        await expect(sum(p)).toHaveText('50')
+        await expect(p.locator('.nl-stream')).toContainText('另一页的草稿')
+        await nav(other, 'settings')
+        await act(other, 'demo').click()
+        await expect(other.locator('.nl-demo')).toBeVisible()
+        await other.close()
         await nav(p, 'settings')
         await p
           .getByRole('button', { name: /打开示例|进入示例|查看示例|示例手记/ })
@@ -126,3 +155,60 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
     },
   )
 }
+
+test('单个静态资源被清理时提示修复，重试后可离线重开原手记', async ({ page: p, context }) => {
+  await p.goto(process.env.NIANLUN_TEST_URL!)
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await createPiano(p)
+  await record(p, 20, '修复前')
+  await nav(p, 'settings')
+  await expect(p.getByText('离线资源已就绪')).toBeVisible()
+  await nav(p, 'home')
+  expect(
+    await p.evaluate(async () => {
+      const cache = await caches.open((await caches.keys())[0])
+      return cache.delete(document.querySelector<HTMLScriptElement>('script[type=module]')!.src)
+    }),
+  ).toBe(true)
+  await nav(p, 'settings')
+  await expect(p.getByText('离线缓存不可用')).toBeVisible()
+  await p.getByRole('button', { name: '重试缓存' }).click()
+  await expect(p.getByText('离线资源已就绪')).toBeVisible()
+  await context.setOffline(true)
+  await p.reload()
+  await nav(p, 'home')
+  await expect(sum(p)).toHaveText('20')
+  await expect(p.locator('.nl-entry')).toContainText('修复前')
+})
+test('更新混入损坏资源时保留上一个可用离线版本', async ({ page: p, context }, info) => {
+  const root = info.outputPath('mixed')
+  await cp('dist', root, { recursive: true })
+  const server = staticSite(root)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/nianlun/'
+    await p.goto(url)
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await createPiano(p)
+    await record(p, 20, '保留')
+    await nav(p, 'settings')
+    await expect(p.getByText('离线资源已就绪')).toBeVisible()
+    const before = await p.evaluate(() => caches.keys())
+    const worker = join(root, 'sw.js')
+    const old = await readFile(worker, 'utf8')
+    await writeFile(join(root, 'index.html'), '<html>wrong build</html>')
+    await writeFile(worker, old.replace(/^const VERSION="[^"]+"/, 'const VERSION="bad-assets"'))
+    await p.getByRole('button', { name: '检查更新' }).click()
+    await expect(p.getByText(/更新下载未完成/)).toBeVisible()
+    expect(await p.evaluate(() => caches.keys())).toEqual(before)
+    await expect(p.getByRole('button', { name: '立即更新' })).toHaveCount(0)
+    await context.setOffline(true)
+    await p.reload()
+    await nav(p, 'home')
+    await expect(sum(p)).toHaveText('20')
+    await expect(p.locator('.nl-entry')).toContainText('保留')
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})

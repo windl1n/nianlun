@@ -41,6 +41,29 @@ function changed(rows: Version[], value: Body | null, actor: string, now: number
 function bodyKey(v: Version) {
   return JSON.stringify(v.value)
 }
+// The first uncategorized activity creates the same parent on every installation.
+// Its creation order is local metadata. Merging it must not hide a real rename.
+function contentKey({ value }: Version) {
+  switch (value?.kind) {
+    case 'category':
+    case 'activity':
+      return JSON.stringify({ ...value, order: undefined })
+    case 'combo':
+      return JSON.stringify({
+        ...value,
+        order: undefined,
+        ids: [...value.ids].sort(),
+        cats: [...value.cats].sort(),
+      })
+    case 'preferences':
+      return JSON.stringify({ ...value, closed: [...value.closed].sort() })
+    default:
+      return JSON.stringify(value)
+  }
+}
+function creationOrder(v: Version) {
+  return v.value && 'order' in v.value ? (v.value.order ?? 0) : 0
+}
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 export function planMerge(local: Rows, cloud: Rows[]): Plan {
   const groups = new Map<Key, Version[]>()
@@ -57,12 +80,14 @@ export function planMerge(local: Rows, cloud: Rows[]): Plan {
     const versions = groups.get(key)!
     const byBody = new Map<string, Version[]>()
     for (const v of versions) {
-      const text = bodyKey(v)
+      const text = contentKey(v)
       const same = byBody.get(text) ?? []
       same.push(v)
       byBody.set(text, same)
     }
     const options: Choice[] = Array.from(byBody, ([, group]) => {
+      // Choose an actual variant deterministically, including its presentation order.
+      group.sort((a, b) => creationOrder(a) - creationOrder(b) || cmp(bodyKey(a), bodyKey(b)))
       const row =
         group.length === 1
           ? group[0]
@@ -126,10 +151,10 @@ export function resolveMerge(
         n = 1
       do {
         const suffix = '（' + ++n + '）'
-        name =
-          Array.from(item.name)
-            .slice(0, Math.floor((80 - suffix.length) / 2))
-            .join('') + suffix
+        const chars = Array.from(item.name)
+        let length = item.name.length
+        while (length + suffix.length > 80) length -= chars.pop()!.length
+        name = chars.join('') + suffix
       } while (reserved.has(normalized(name)))
       reserved.add(normalized(name))
       rows.set(row.key, changed([row], { ...item, name }, actor, now))

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict'
 
 const windows = process.platform === 'win32'
 const candidate = process.argv.includes('--candidate')
+const uiTest = process.argv.includes('--ui-test')
+assert.ok(!(candidate && uiTest))
 const tasks = [
   candidate ? ':app:assembleRelease' : ':app:assembleDebug',
   ':app:testDebugUnitTest',
@@ -13,6 +15,7 @@ const tasks = [
   'plain',
 ]
 if (candidate) tasks.push(':app:lintDebug', ':app:lintRelease')
+if (uiTest) tasks.push('-PnianlunUiTest=true')
 const result = spawnSync(
   windows ? 'cmd.exe' : './gradlew',
   windows ? ['/d', '/s', '/c', 'gradlew.bat', ...tasks] : tasks,
@@ -29,15 +32,15 @@ const type = candidate ? 'release' : 'debug'
 const suffix = candidate ? 'release-unsigned' : 'debug'
 const from = 'android/app/build/outputs/apk/' + type + '/'
 const meta = JSON.parse(readFileSync(from + 'output-metadata.json', 'utf8'))
-assert.equal(meta.applicationId, 'app.nianlun.trial')
+assert.equal(meta.applicationId, 'app.nianlun.trial' + (uiTest ? '.uitest' : ''))
 assert.equal(meta.elements.length, 1)
 const apk = meta.elements[0]
 assert.equal(apk.versionName, version)
 assert.equal(apk.versionCode, androidVersionCode)
 assert.equal(apk.outputFile, 'app-' + suffix + '.apk')
-const dir = 'artifacts/android'
+const dir = uiTest ? 'artifacts/avd' : 'artifacts/android'
 mkdirSync(dir, { recursive: true })
-const dest = dir + '/nianlun-' + version + '-' + suffix + '.apk'
+const dest = uiTest ? dir + '/ui-test.apk' : dir + '/nianlun-' + version + '-' + suffix + '.apk'
 copyFileSync(from + apk.outputFile, dest)
 const sha = createHash('sha256').update(readFileSync(dest)).digest('hex')
 writeFileSync(dest + '.sha256', sha + '  ' + basename(dest) + '\n')

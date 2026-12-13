@@ -65,6 +65,60 @@ async function pair() {
   return { a, b, cloud }
 }
 describe('分设备双向同步', () => {
+  it('两台空白设备各自建立未分类，创建时刻不同也自动收敛，真实改名仍提示', async () => {
+    const cloud = new Storage()
+    const a = await device(cloud),
+      b = await device(cloud)
+    const cat = {
+      kind: 'category',
+      id: 'uncategorized',
+      name: '未分类',
+      color: 'pine',
+      icon: 'sprout',
+    } as const
+    await a.edit({ ...cat, order: 100 })
+    await b.edit({ ...cat, order: 90 })
+    await a.ok()
+    await b.ok()
+    await a.ok()
+    expect((await a.db()).categories).toEqual([{ ...cat, order: 90 }])
+    expect(delta((await a.read()).rows, (await b.read()).rows)).toHaveLength(0)
+    await a.edit({ ...cat, name: '日常', order: 90 })
+    await b.edit({ ...cat, name: '杂记', order: 90 })
+    await a.ok()
+    expect((await b.sync()).type).toBe('review')
+  })
+  it('相同筛选按选择集合合并，名称消歧保留可容纳的中文及完整字符', async () => {
+    const cloud = new Storage()
+    const a = await device(cloud, initial()),
+      b = await device(cloud, initial())
+    const name = '琴'.repeat(76) + '🎻🎹'
+    const combo = {
+      kind: 'combo',
+      id: 'rec',
+      name: '日常',
+      cats: ['music', 'anime'],
+      ids: ['p', 't'],
+    } as const
+    for (const [d, id] of [
+      [a, 'c1'],
+      [b, 'c2'],
+    ] as const) {
+      await d.edit(
+        { kind: 'category', id, name, icon: 'music', color: 'pine' },
+        {
+          ...combo,
+          cats: d === a ? [...combo.cats] : [...combo.cats].reverse(),
+          ids: d === a ? [...combo.ids] : [...combo.ids].reverse(),
+        },
+      )
+    }
+    await a.ok()
+    const result = await b.ok()
+    expect(result.renamed).toEqual(['琴'.repeat(76) + '（2）'])
+    await a.ok()
+    expect(delta((await a.read()).rows, (await b.read()).rows)).toHaveLength(0)
+  })
   it('独立离线新增、并行首次联网，重试后自动收敛，无重复上传', async () => {
     const { a, b, cloud } = await pair()
     await a.edit(entry('local', { min: 10 }))

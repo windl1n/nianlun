@@ -14,7 +14,7 @@ import {
 import { entry, fixture } from '../fixtures'
 import { exportFile } from '../../src/domain/backup'
 import { plus } from '../../src/domain/calendar'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 test('默认分类改名后再建未分类活动，不覆盖原名称和归属', async ({ page: p }) => {
   await boot(p)
@@ -122,6 +122,20 @@ test.describe('移动触摸', () => {
     const cdp = await p.context().newCDPSession(p)
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 130, y }] : [] })
+    async function tap(target: Locator) {
+      if (process.env.NIANLUN_TEST_AVD !== '1') return target.tap()
+      // WebView is attached via CDP, not a Playwright-created hasTouch context.
+      // Dispatch the same touch sequence as the swipe above at the actual center.
+      await expect(target).toBeVisible()
+      await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
+      const box = await target.boundingBox()
+      if (!box) throw Error('Touch target unavailable')
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+      await touch('touchEnd')
+    }
     const groups = p.locator('.nl-day-group')
     await expect(groups).toHaveCount(10)
     await touch('touchStart', 565)
@@ -142,12 +156,12 @@ test.describe('移动触摸', () => {
     await expect(p.locator('.nl-old-week')).toHaveCount(5)
     await expect(p.locator('.nl-entry')).toHaveCount(39)
     await expect(plusBtn).toHaveCSS('opacity', '1')
-    await plusBtn.tap()
+    await tap(plusBtn)
     await expect(dialog(p)).toBeVisible()
     await p.keyboard.press('Escape')
-    await act(p, 'week:-1').tap()
+    await tap(act(p, 'week:-1'))
     await expect(groups.first()).toHaveAttribute('data-stream-date', '2026-12-06')
-    await act(p, 'focus:2026-12-03').tap()
+    await tap(act(p, 'focus:2026-12-03'))
     await expect(groups.first()).toHaveAttribute('data-stream-date', '2026-12-03')
   })
 })

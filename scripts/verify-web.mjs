@@ -61,12 +61,19 @@ if (!native) {
   assert.equal(manifest.scope, './')
   assert(manifest.icons.every((icon) => files.includes(icon.src)))
   const worker = read('sw.js')
-  const match = /^const VERSION="([a-f0-9]{20})",ASSETS=(\[.*\])\n/.exec(worker)
+  const match = /^const VERSION="([a-f0-9]{20})",ASSETS=(\[.*\])\nconst INTEGRITY=(\[.*\])\n/.exec(
+    worker,
+  )
   assert(match, 'Missing service worker manifest')
   const assets = files.filter((file) => file !== 'sw.js')
   assert.deepEqual(JSON.parse(match[2]), assets)
   const hash = createHash('sha256').update(base).update(worker.slice(match[0].length))
-  for (const file of assets) hash.update(file).update(readFileSync(join(dir, file)))
+  const integrity = assets.map((file) => {
+    const data = readFileSync(join(dir, file))
+    hash.update(file).update(data)
+    return 'sha256-' + createHash('sha256').update(data).digest('base64')
+  })
+  assert.deepEqual(JSON.parse(match[3]), integrity, 'Invalid integrity metadata')
   assert.equal(hash.digest('hex').slice(0, 20), match[1], 'Inconsistent offline fingerprint')
 }
 console.log('Checked ' + files.length + ' static files in ' + dir + ' for ' + base)

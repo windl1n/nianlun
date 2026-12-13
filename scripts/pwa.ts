@@ -49,11 +49,22 @@ export function pwa(base: string): Plugin {
       const assets = files(dir).filter((name) => name !== 'sw.js')
       const worker = readFileSync('scripts/service-worker.js', 'utf8')
       const hash = createHash('sha256').update(base).update(worker)
-      for (const file of assets) hash.update(file).update(readFileSync(join(dir, file)))
+      const integrity = assets.map((file) => {
+        const data = readFileSync(join(dir, file))
+        hash.update(file).update(data)
+        return 'sha256-' + createHash('sha256').update(data).digest('base64')
+      })
       const version = hash.digest('hex').slice(0, 20)
       writeFileSync(
         join(dir, 'sw.js'),
-        'const VERSION=' + JSON.stringify(version) + ',ASSETS=' + JSON.stringify(assets) + '\n' + worker,
+        'const VERSION=' +
+          JSON.stringify(version) +
+          ',ASSETS=' +
+          JSON.stringify(assets) +
+          '\nconst INTEGRITY=' +
+          JSON.stringify(integrity) +
+          '\n' +
+          worker,
       )
     },
   }

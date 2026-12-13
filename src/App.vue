@@ -43,6 +43,7 @@ const nav = [
 ] as const
 const sim = ref(false),
   scrolling = ref(false)
+const slowStart = ref(false)
 let timer: ReturnType<typeof setTimeout>
 function onScroll() {
   if (view.page !== 'home' || modal.value || document.getElementById('treediary')!.clientWidth > 640)
@@ -65,7 +66,11 @@ function reload() {
   location.reload()
 }
 onMounted(async () => {
+  // A blocked browser database or a lost WebView callback must not strand
+  // the user. Keep the original read alive and never replace a slow database.
+  const waiting = setTimeout(() => (slowStart.value = true), 12000)
   await initialize()
+  clearTimeout(waiting)
   if (ready.value) startDrive()
   document.addEventListener('scroll', onScroll, { passive: true, capture: true })
   if (native) {
@@ -86,7 +91,13 @@ onMounted(async () => {
     <p>{{ fatal }}</p>
     <button class="nl-secondary" @click="reload">重新打开</button>
   </div>
-  <p v-else-if="!ready" class="nl-start" role="status">正在打开本地手记…</p>
+  <div v-else-if="!ready" class="nl-start" role="status">
+    <p>正在打开本地手记…</p>
+    <template v-if="slowStart">
+      <p>读取时间较长。可以继续等待或重新打开，请勿清除数据。</p>
+      <button class="nl-secondary" @click="reload">重新打开</button>
+    </template>
+  </div>
   <div v-else class="nl-app" :data-page="view.page" :class="{ 'nl-scrolling': scrolling }">
     <header class="nl-top">
       <div class="nl-bar">

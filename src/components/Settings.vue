@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { Icon } from '../ui/icons'
 import { steps, statFields, readStats, type StatKey, type Stats } from '../domain/model'
 import { busy, demo, snapshot, switchDemo, journal, native, updatePrefs } from '../ui/store'
 import { download, chooseFile, recover } from '../ui/files'
 import pkg from '../../package.json'
-import { offline, canUpdate, activateUpdate, checkUpdate } from '../ui/offline'
+import {
+  offline,
+  canUpdate,
+  activateUpdate,
+  checkUpdate,
+  canInstall,
+  installApp,
+  verifyOffline,
+} from '../ui/offline'
 import DrivePanel from './DrivePanel.vue'
 const prefs = computed(() => journal.value.prefs)
 const upload = ref<HTMLInputElement>()
+onMounted(() => {
+  if (offline.value === 'ready') void verifyOffline()
+})
 const changed = computed(() =>
   Object.entries(statFields).some(([key, [fallback]]) => prefs.value.stats[key as StatKey] !== fallback),
 )
@@ -116,8 +127,7 @@ function reset() {
       <h2>本地数据</h2>
       <div class="nl-setting">
         <div>
-          <b>{{ demo ? '示例手记' : '我的手记' }}</b
-          ><small>{{
+          <b>{{ demo ? '示例手记' : '我的手记' }}</b><small>{{
             demo
               ? '试记只在本次打开期间有效。个人数据不受影响。'
               : (native ? '保存在本机，卸载前请导出。' : '保存在此浏览器，清除站点数据前请导出。') +
@@ -147,8 +157,7 @@ function reset() {
       </div>
       <div class="nl-setting">
         <div>
-          <b>{{ demo ? '结束体验' : '示例手记' }}</b
-          ><small>{{
+          <b>{{ demo ? '结束体验' : '示例手记' }}</b><small>{{
             demo ? '返回个人手记会丢弃本次示例试记。' : '在独立的示例中体验周矩阵和年轮。'
           }}</small>
         </div>
@@ -176,13 +185,21 @@ function reset() {
               ? '更新将重新打开应用，已保存的手记保留。'
               : offline === 'ready'
                 ? '可以在断网后重新打开。'
-                : '请联网并使用 HTTPS 或本机地址打开。'
+                : offline === 'failed'
+                  ? '请联网后重试，并检查站点存储权限和可用空间。'
+                  : '正在准备断网所需的文件。'
           }}</small>
         </div>
         <button v-if="canUpdate" class="nl-secondary" @click="activateUpdate" :disabled="busy">
           立即更新
         </button>
-        <button v-else class="nl-link" @click="checkUpdate"><Icon name="refresh-cw" />检查更新</button>
+        <button v-else class="nl-link" @click="checkUpdate" :disabled="offline === 'pending'">
+          <Icon name="refresh-cw" />{{ offline === 'failed' ? '重试缓存' : '检查更新' }}
+        </button>
+      </div>
+      <div v-if="canInstall && offline === 'ready'" class="nl-setting">
+        <div><b>安装年轮</b><small>从桌面或主屏幕直接打开这份手记。</small></div>
+        <button class="nl-secondary" :disabled="busy" @click="installApp">安装应用</button>
       </div>
     </section>
     <div class="nl-version">年轮 · v{{ pkg.version }} 试用版</div>

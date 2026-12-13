@@ -30,8 +30,10 @@ export function matches(query: string, ...fields: string[]) {
     .every((term) => haystack.includes(term))
 }
 type Event = Entry | Correction
+const cmpId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 function byTime(a: Event, b: Event) {
-  return b.date.localeCompare(a.date) || b.ord - a.ord || b.id.localeCompare(a.id)
+  // Concurrent devices may record at the same millisecond under different locales.
+  return cmpId(b.date, a.date) || b.ord - a.ord || cmpId(b.id, a.id) || cmpId(b.kind, a.kind)
 }
 function pushGroup<T>(index: Map<string, T[]>, key: string, item: T) {
   let group = index.get(key)
@@ -84,7 +86,7 @@ export class Journal {
       }
     }
     for (const group of [this.categories, this.activities, this.combos]) {
-      group.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
+      group.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || cmpId(a.id, b.id))
     }
     for (const a of this.activities) pushGroup(this.byCategory, a.cat, a)
     for (const group of [this.categories, this.combos]) {

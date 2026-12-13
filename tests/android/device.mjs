@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
-export const appId = 'app.nianlun.trial'
+export const appId = 'app.nianlun.trial' + (process.env.NIANLUN_TEST_AVD === '1' ? '.uitest' : '')
 export const out = 'artifacts/avd/'
 mkdirSync(out, { recursive: true })
 const port = 5077
@@ -56,7 +56,7 @@ export async function webView(callback) {
 }
 export function cold() {
   shell('am', 'force-stop', appId)
-  const result = shell('am', 'start', '-W', '-n', appId + '/.MainActivity')
+  const result = shell('am', 'start', '-W', '-n', appId + '/app.nianlun.trial.MainActivity')
   assert.match(result, /Status: ok/)
   assert.match(result, /LaunchState: COLD/)
 }

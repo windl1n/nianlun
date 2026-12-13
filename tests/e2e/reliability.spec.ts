@@ -80,6 +80,27 @@ test('跨周默认日期跟随本地时钟，手动补记不变', async ({ page:
   await record(p, 20, '补记')
   await expect(sum(p)).toHaveText('40')
 })
+test('首次读取迟迟没有返回时可重新打开，保留原手记', async ({ page: p }) => {
+  await boot(p)
+  await createPiano(p)
+  await record(p, 20, '读取前')
+  await p.addInitScript(() => {
+    if (sessionStorage.getItem('read-stalled')) return
+    sessionStorage.setItem('read-stalled', 'yes')
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (...args) {
+      if (this.name === 'meta') return new Promise(() => {}) as unknown as IDBRequest
+      return get.apply(this, args)
+    }
+  })
+  await p.reload()
+  await expect(p.getByRole('status')).toContainText('正在打开')
+  await p.clock.fastForward(12500)
+  await expect(p.getByRole('status')).toContainText('请勿清除数据')
+  await p.getByRole('button', { name: '重新打开' }).click()
+  await expect(sum(p)).toHaveText('20')
+  await expect(p.locator('.nl-entry')).toContainText('读取前')
+})
 test('真实 IndexedDB 注入写入故障，保留草稿且重试恰好保存一次', async ({ page: p }) => {
   await boot(p)
   await createPiano(p)
