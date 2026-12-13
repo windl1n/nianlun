@@ -21,6 +21,7 @@ export interface Head {
   owner: string | null
   linked: boolean
   lastSync: number | null
+  syncedRevision?: number
 }
 export function newHead(): Head {
   return {
@@ -110,7 +111,12 @@ export class Repository {
   }
 
   async replace(base: Snapshot, rows: Rows) {
-    const next = await this.write(base, [...rows.values()], { ...newHead(), hasRecovery: true }, true)
+    const next = await this.write(
+      base,
+      [...rows.values()],
+      { ...newHead(), hasRecovery: true, owner: base.head.owner, syncedRevision: 0 },
+      true,
+    )
     if (!next) throw new Conflict(await this.driver.read())
     return next
   }
@@ -118,7 +124,7 @@ export class Repository {
   async reconcile(
     base: Snapshot,
     updates: Version[],
-    metadata: Partial<Pick<Head, 'owner' | 'linked' | 'lastSync'>>,
+    metadata: Partial<Pick<Head, 'owner' | 'linked' | 'lastSync' | 'syncedRevision'>>,
   ) {
     const next = await this.write(base, updates, metadata)
     if (!next) throw new Conflict(await this.driver.read())
