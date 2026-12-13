@@ -13,6 +13,6 @@ export default defineConfig({
     { name: 'firefox', use: { browserName: 'firefox' } },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
-  // These two gestures are injected through Chromium's debugging protocol.
+  // Touch gestures and safe-area overrides use Chromium's debugging protocol.
   grepInvert: /滚轮触摸|移动触摸/,
 })

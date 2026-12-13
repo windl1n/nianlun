@@ -337,8 +337,9 @@
 }
 @container (max-width:640px) {
   #treediary .nl-app {
-    --fab-size: 50px;
-    --fab-lift: calc(env(safe-area-inset-bottom) + 51px);
+    --fab-size: 54px;
+    --fab-lift: calc(var(--nav-height) + 14px);
+    --fab-clearance: calc(var(--fab-lift) + var(--fab-size) + 15px);
   }
   #treediary nav [data-act='page:settings'],
   #treediary .nl-head-add {
@@ -396,8 +397,13 @@
     transform: translate(-50%, 14px) scale(0.82);
     pointer-events: none;
   }
+  /* The button floats over the list. Only the end of the list needs space
+     below it so the final row and keyboard focus can scroll clear. */
+  #treediary .nl-app[data-page='home'] {
+    scroll-padding-bottom: var(--fab-clearance);
+  }
   #treediary [data-page='home'] .nl-main {
-    padding-bottom: 12px;
+    padding-bottom: var(--fab-clearance);
   }
   #treediary .nl-forest-graph {
     width: 50px;

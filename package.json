@@ -1,8 +1,8 @@
 {
   "name": "nianlun",
   "private": true,
-  "version": "0.4.0",
-  "androidVersionCode": 4,
+  "version": "0.4.1",
+  "androidVersionCode": 5,
   "type": "module",
   "engines": {
     "node": ">=24.0.0"

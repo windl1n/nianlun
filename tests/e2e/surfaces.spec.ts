@@ -108,10 +108,46 @@ test('矮窗口的周表七个格可直接点击，记一笔与设置入口独�
     await nav(p, 'home')
   }
 })
-test('长周表与流水滚动停下时，悬浮加号不挡正文和活动入口', async ({ page: p }) => {
+async function checkFloatingButton(p: Page) {
+  const button = p.locator('.nl-fab')
+  await expect(button).toHaveCSS('opacity', '1')
+  await expect(button).toBeInViewport({ ratio: 1 })
+  const frame = await button.evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    const app = el.closest('.nl-app')!.getBoundingClientRect()
+    const root = document.querySelector('#treediary')!.getBoundingClientRect()
+    const bar = document.querySelector('nav')!
+    const n = bar.getBoundingClientRect()
+    const tabs = Array.from(bar.querySelectorAll('button')).filter((t) => t.getClientRects().length)
+    const canTap = (node: Element) => {
+      const rect = node.getBoundingClientRect()
+      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    }
+    return {
+      centered: Math.abs(b.left + b.width / 2 - (n.left + n.width / 2)) < 1,
+      size: [Math.round(b.width), Math.round(b.height)],
+      gap: Math.round(n.top - b.bottom),
+      navHeight: Math.round(n.height - parseFloat(getComputedStyle(bar).paddingBottom)),
+      tabs: tabs.length,
+      aligned: tabs.every((t) => Math.abs(t.getBoundingClientRect().top - n.top) <= 1),
+      hitTargets: [el, ...tabs].every(canTap),
+      fullScrollArea: Math.abs(app.bottom - root.bottom) < 1 && Math.abs(n.bottom - root.bottom) < 1,
+    }
+  })
+  expect(frame).toEqual({
+    centered: true,
+    size: [54, 54],
+    gap: 14,
+    navHeight: 65,
+    tabs: 3,
+    aligned: true,
+    hitTargets: true,
+    fullScrollArea: true,
+  })
+}
+test('长周表与流水滚动停下时，加号悬浮在等高的三个导航入口上方', async ({ page: p }) => {
   await boot(p)
   await demo(p)
-  const button = p.locator('.nl-fab')
   for (const [width, height] of [
     [320, 568],
     [320, 640],
@@ -134,32 +170,22 @@ test('长周表与流水滚动停下时，悬浮加号不挡正文和活动入�
       }, distance)
       await p.clock.fastForward(350)
       await expect(p.locator('.nl-app')).not.toHaveClass(/nl-scrolling/)
-      await expect(button).toHaveCSS('opacity', '1')
-      await expect(button).toBeInViewport({ ratio: 1 })
-      const frame = await button.evaluate((el) => {
-        const b = el.getBoundingClientRect()
-        const main = document.querySelector('.nl-app')!.getBoundingClientRect()
-        const tab = document.querySelector('nav [data-act="page:activities"]')!.getBoundingClientRect()
-        return {
-          center: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
-          contentEndsBeforeButton: main.bottom <= b.top,
-          tabBelowButton: tab.top >= b.bottom,
-        }
-      })
-      expect(frame, width + '×' + height + ' @ ' + distance).toEqual({
-        center: true,
-        contentEndsBeforeButton: true,
-        tabBelowButton: true,
-      })
+      await checkFloatingButton(p)
     }
+    const homeBar = await p.locator('nav').boundingBox()
     await nav(p, 'activities')
     await expect(p.locator('.nl-act-row').first()).toBeVisible()
+    await expect(p.locator('.nl-fab')).toHaveCount(0)
+    expect(await p.locator('nav').boundingBox()).toEqual(homeBar)
     await nav(p, 'home')
   }
 })
 test('小屏空白手记和两笔后的末行文字不被居中加号遮住', async ({ page: p }) => {
   await boot(p)
   const sizes = [
+    [260, 535],
+    [260, 563],
+    [280, 568],
     [320, 568],
     [320, 640],
     [360, 568],
@@ -172,7 +198,7 @@ test('小屏空白手记和两笔后的末行文字不被居中加号遮住', as
     for (const [width, height] of sizes) {
       await p.setViewportSize({ width, height })
       const fab = p.locator('.nl-fab')
-      await expect(fab).toBeInViewport({ ratio: 1 })
+      await checkFloatingButton(p)
       const box = (await fab.boundingBox())!
       const blocked = await p.locator(selector).evaluateAll((targets, box) => {
         const collisions = []
@@ -195,7 +221,7 @@ test('小屏空白手记和两笔后的末行文字不被居中加号遮住', as
       }, box)
       expect(blocked, width + '×' + height + ' ' + label).toEqual([])
       if (label === 'empty') await expect(p.getByText('先看看示例手记')).toBeInViewport({ ratio: 1 })
-      await shot(p, label + '-' + width + 'x' + height)
+      if (width >= 320) await shot(p, label + '-' + width + 'x' + height)
     }
   }
   await check('.nl-first > button, .nl-first > span', 'empty')
@@ -265,7 +291,7 @@ for (const [width, height, color] of [
     await nav(p, 'home')
     if (width === 1440) {
       await act(p, 'sim').click()
-      await expect(p.locator('.nl-fab')).toBeVisible()
+      await checkFloatingButton(p)
       await expect(p.locator('nav button:visible')).toHaveCount(3)
       await save('preview')
       await act(p, 'sim').click()
@@ -275,13 +301,23 @@ for (const [width, height, color] of [
 }
 test.describe('移动触摸', () => {
   test.use({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true })
+  test('底部安全区变化时只增加底栏留白，加号与导航保持间距', async ({ page: p }) => {
+    await boot(p)
+    const cdp = await p.context().newCDPSession(p)
+    const bar = p.locator('nav')
+    for (const bottom of [0, 34, 16, 0]) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom } })
+      await expect(bar).toHaveCSS('padding-bottom', bottom + 'px')
+      await checkFloatingButton(p)
+    }
+  })
   test('手指翻阅时加号消隐，加载 39 天流水跨周无重复，停下可直接补记', async ({ page: p }) => {
     await boot(p)
     const dates = Array.from({ length: 39 }, (_, i) => plus('2026-12-13', -i))
     await restoreJSON(p, exportFile(fixture(dates.map((date, i) => entry('item' + i, { date })))))
     await nav(p, 'home')
     const plusBtn = p.locator('.nl-fab')
-    await expect(plusBtn).toHaveCSS('opacity', '1')
+    await checkFloatingButton(p)
     const cdp = await p.context().newCDPSession(p)
     const scroller = p.locator('.nl-app')
     const groups = p.locator('.nl-day-group')
@@ -293,7 +329,8 @@ test.describe('移动触摸', () => {
       const viewport = stream.closest('.nl-app')!.getBoundingClientRect()
       const header = document.querySelector('.nl-top')!.getBoundingClientRect()
       const x = Math.round(area.left + area.width * 0.38)
-      const startY = Math.floor(Math.min(viewport.bottom, area.bottom) - 18)
+      const fab = document.querySelector('.nl-fab')!.getBoundingClientRect()
+      const startY = Math.floor(Math.min(viewport.bottom, area.bottom, fab.top) - 12)
       const endY = Math.ceil(header.bottom + 70)
       if (!stream.contains(document.elementFromPoint(x, startY)) || startY - endY < 100)
         throw Error(`No visible stream to swipe at ${x},${startY}`)
@@ -338,7 +375,20 @@ test.describe('移动触摸', () => {
     )
     await expect(p.locator('.nl-old-week')).toHaveCount(5)
     await expect(p.locator('.nl-entry')).toHaveCount(39)
-    await expect(plusBtn).toHaveCSS('opacity', '1')
+    // At the end even the last item must scroll completely above the button.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await expect
+      .poll(() =>
+        p
+          .locator('.nl-stream-end')
+          .evaluate(
+            (end) =>
+              end.getBoundingClientRect().bottom <=
+              document.querySelector('.nl-fab')!.getBoundingClientRect().top,
+          ),
+      )
+      .toBe(true)
+    await checkFloatingButton(p)
     await tap(plusBtn)
     await expect(dialog(p)).toBeVisible()
     await p.keyboard.press('Escape')

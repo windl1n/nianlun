@@ -252,30 +252,6 @@ html:has(dialog[open]) {
   }
 }
 
-/* The scrolling area ends above quick entry. The floating button can
-   disappear on scroll and reappear without obscuring a cell or a note. */
-@media (height > 520px) {
-  @container (max-width: 640px) {
-    #treediary .nl-app[data-page='home'] {
-      height: calc(100% - var(--fab-lift) - var(--fab-size) - 5px);
-    }
-    #treediary [data-page='home'] nav {
-      height: calc(72px + env(safe-area-inset-bottom));
-    }
-    #treediary [data-page='home'] nav [data-act='page:activities'] {
-      margin-top: 23px;
-    }
-    #treediary [data-page='home'] nav::before {
-      content: '';
-      position: absolute;
-      pointer-events: none;
-      bottom: calc(100% + 33px);
-      width: 100%;
-      height: 10px;
-      background: linear-gradient(transparent, var(--bg));
-    }
-  }
-}
 @media (max-height: 664px) {
   @container (max-width: 640px) {
     #treediary .nl-bar {
@@ -305,8 +281,9 @@ html:has(dialog[open]) {
 /* In a short window the same action fits next to the settings button. */
 @media (max-height: 520px) {
   @container (max-width: 640px) {
-    #treediary .nl-app[data-page='home'] {
-      height: calc(100% - 48px - env(safe-area-inset-bottom));
+    #treediary .nl-app {
+      --nav-height: calc(48px + env(safe-area-inset-bottom));
+      --fab-clearance: calc(var(--nav-height) + 12px);
     }
     #treediary .nl-fab {
       display: none;
@@ -316,12 +293,38 @@ html:has(dialog[open]) {
       height: 42px;
       margin-right: 6px;
     }
-    #treediary nav {
-      height: calc(48px + env(safe-area-inset-bottom));
-    }
     #treediary nav button {
       flex-direction: row;
       gap: 6px;
     }
+  }
+}
+
+/* A narrow, zoomed preview can be smaller than a 320px phone. Keep
+   the two ends of the empty-state row clear of the floating action. */
+@container (max-width: 299px) {
+  #treediary .nl-matrix-head {
+    gap: 4px;
+    padding-inline: 0;
+  }
+  #treediary .nl-matrix-head h1 {
+    font-size: 16px;
+  }
+  #treediary .nl-week-now {
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  #treediary .nl-forest-graph,
+  #treediary .nl-stream .nl-first > svg:not(#nl-stats-graph) {
+    display: none;
+  }
+  #treediary .nl-mobile-sum {
+    margin-left: 0;
+  }
+  #treediary .nl-stream {
+    padding-inline: 8px;
+  }
+  #treediary .nl-stream .nl-first .nl-link {
+    font-size: 12px;
   }
 }
