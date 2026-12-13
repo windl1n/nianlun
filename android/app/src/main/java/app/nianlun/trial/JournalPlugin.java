@@ -27,7 +27,11 @@ public class JournalPlugin extends Plugin {
     @PluginMethod public void read(PluginCall call) {
         try {
             JSONObject result = database.read(call.getObject("initial"), Boolean.TRUE.equals(call.getBoolean("recovery")));
-            call.resolve(JSObject.fromJSONObject(result));
+            JSObject reply = JSObject.fromJSONObject(result);
+            // A fast first read may finish before the WebView has attached
+            // the reply channel for the new page. Queue behind that event,
+            // then serialize large results on the plugin thread, off the UI.
+            getBridge().executeOnMainThread(() -> execute(() -> call.resolve(reply)));
         } catch (Exception error) {
             call.reject("无法读取本机手记，请勿卸载或清除数据");
         }

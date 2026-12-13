@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 
 // Keep the real transfer fixture intact. Refuse to install any other package.
 process.env.NIANLUN_TEST_AVD = '1'
-const { appId, adb, out } = await import('./device.mjs')
+const { appId, adb } = await import('./device.mjs')
 assert.equal(appId, 'app.nianlun.trial.uitest')
-const apk = out + 'ui-test.apk'
+const apk = 'artifacts/avd/ui-test.apk'
 const aapt = join(
   process.env.ANDROID_HOME,
   'build-tools',

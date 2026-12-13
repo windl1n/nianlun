@@ -6,7 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
 export const appId = 'app.nianlun.trial' + (process.env.NIANLUN_TEST_AVD === '1' ? '.uitest' : '')
-export const out = 'artifacts/avd/'
+const api = process.env.NIANLUN_AVD_API || '35'
+assert.ok(api === '35' || api === '37', 'Unknown QA system image')
+const expectedName = api === '35' ? 'nianlun_qa' : 'nianlun_qa37'
+export const out = api === '35' ? 'artifacts/avd/' : 'artifacts/avd/api37/'
 mkdirSync(out, { recursive: true })
 const port = 5077
 const serial = 'emulator-5580'
@@ -18,10 +21,11 @@ export const adb = (...args) =>
   })
 assert.equal(
   adb('emu', 'avd', 'name').split(/\r?\n/)[0].trim(),
-  'nianlun_qa',
-  'Use the dedicated nianlun_qa emulator only',
+  expectedName,
+  'Use the matching dedicated emulator only',
 )
 assert.equal(adb('shell', 'getprop', 'ro.kernel.qemu').trim(), '1')
+assert.equal(adb('shell', 'getprop', 'ro.build.version.sdk').trim(), api)
 export const shell = (...args) => adb('shell', ...args).trim()
 export const shot = (name) =>
   writeFileSync(
