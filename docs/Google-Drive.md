@@ -10,6 +10,8 @@
 4. Android 客户端使用试用包名 `app.nianlun.trial`。本机当前调试证书 SHA-1 为 `CE:AF:91:CC:45:02:50:5C:5A:46:2C:B5:B9:F6:34:48:0B:A3:AA:63`。重新生成证书或换到其他开发机后，按实际 APK 重新核对。Android 端使用 [Google Identity 的 AuthorizationClient](https://developers.google.com/identity/authorization/android)，依赖 Google Play 服务。原生流程按包名和证书匹配，不需要把 Web 端的私密值写入 APK。
 5. 公开登录前需要单独核查 OAuth 生产受众、应用主页、隐私说明、支持渠道和 [品牌与域名验证要求](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)。不能预先假定共享父域满足验证条件。候选正式包使用实际分发证书的指纹。
 
+有关导出文件、断开关联、账号归属和清理数据的说明，见[数据与隐私说明草案](数据与隐私说明-草案.md)。
+
 ## 用户如何控制同步
 
 - 未授权时本地使用完全独立。网页在点「准备授权」后才请求 Google Identity 脚本，再由用户点选账号，遵循 [Web Token Model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。Android 由 Google Play 服务显示账号选择。应用只请求 [Drive 的应用数据目录权限](https://developers.google.com/workspace/drive/api/guides/appdata) `https://www.googleapis.com/auth/drive.appdata`。

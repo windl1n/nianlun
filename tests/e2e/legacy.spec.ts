@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { test, expect, act, boot, file, restoreJSON, nav, sum } from './fixtures'
+import { test, expect, act, boot, file, restoreJSON, saveSample, nav, sum } from './fixtures'
 import { decodeFile } from '../../src/domain/backup'
 import { Journal } from '../../src/domain/journal'
 
@@ -18,10 +18,13 @@ test('直接下载原型导出文件，再在独立正式库恢复', async ({ pa
   await nav(p, 'ring')
   await expect(p.locator('.nl-fraction')).toHaveAttribute('data-total', '19450')
   const before = decodeFile(original)
-  const migrated = decodeFile(await file(p))
+  const converted = await file(p)
+  const migrated = decodeFile(converted)
   expect(migrated.rows).toEqual(before.rows)
   const db = new Journal(migrated.rows)
   expect(db.position(db.activity('b'))).toBe('126 / 360 页')
+  await saveSample('prototype-v1', original)
+  await saveSample('migrated-v2', converted)
 })
 test('跨月新增沿用同一活动，改时间单位不改过去的分钟', async ({ page: p }) => {
   await boot(p, '2026-11-30T23:59:40+08:00')

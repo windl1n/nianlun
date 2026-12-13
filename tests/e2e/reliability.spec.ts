@@ -11,6 +11,7 @@ import {
   file,
   choose,
   restoreJSON,
+  saveSample,
   sum,
   demo,
 } from './fixtures'
@@ -59,6 +60,7 @@ test('练琴两笔、断网关闭重开、文件恢复、修改、撤销及副�
   await nav(dest, 'home')
   await expect(sum(dest)).toHaveText('20')
   await dest.close()
+  await saveSample('piano-40', text)
 })
 test('跨周默认日期跟随本地时钟，手动补记不变', async ({ page: p }) => {
   await boot(p, '2026-12-13T23:59:00+08:00')

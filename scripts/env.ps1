@@ -5,6 +5,10 @@ $NodeModules = Join-Path $LocalTools 'node24\node_modules'
 if (Test-Path "$NodeModules\node-win-x64\bin\node.exe") {
     $env:Path = "$LocalTools\node24;$NodeModules\node-win-x64\bin;$env:Path"
 }
+# Pick up the optional Playwright cache in a new shell. Respect explicit overrides.
+if (-not $env:PLAYWRIGHT_BROWSERS_PATH -and (Test-Path -LiteralPath "$LocalTools\browsers\.links" -PathType Container)) {
+    $env:PLAYWRIGHT_BROWSERS_PATH = "$LocalTools\browsers"
+}
 if (Test-Path "$LocalTools\sdk\cmdline-tools\latest") {
     $env:ANDROID_HOME = "$LocalTools\sdk"
     $env:Path = "$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"

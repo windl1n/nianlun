@@ -10,6 +10,7 @@ import {
   record,
   file,
   restoreJSON,
+  saveSample,
   sum,
   demo,
 } from './fixtures'
@@ -126,6 +127,7 @@ test('七笔原始记录与 40 分钟月度补录，恢复后月轮、周表、�
       .locator('path[data-date]')
       .evaluateAll((nodes) => nodes.reduce((n, path) => n + Number(path.getAttribute('data-min')), 0)),
   ).toBe(130)
+  await saveSample('week-170', backup)
 })
 test('分类独立创建、嵌套表单、改名、折叠、活动单位覆盖及历史分钟数', async ({ page: p }) => {
   await boot(p)

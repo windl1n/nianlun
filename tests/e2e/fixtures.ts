@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 export { expect }
 const avd = process.env.NIANLUN_TEST_AVD === '1'
 const runner = avd
@@ -166,3 +166,12 @@ export async function demo(p: Page) {
   await expect(p.locator('.nl-demo')).toBeVisible()
 }
 export const sum = (p: Page) => p.locator('.nl-table-row.foot .nl-sum')
+
+// Only the explicit local sample command collects these fictional downloads.
+export async function saveSample(
+  name: 'piano-40' | 'week-170' | 'prototype-v1' | 'migrated-v2',
+  text: string,
+) {
+  if (!avd && process.env.NIANLUN_SAMPLES === '1')
+    await writeFile(test.info().outputPath('sample-' + name + '.json'), text)
+}
