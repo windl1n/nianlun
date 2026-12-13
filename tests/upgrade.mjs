@@ -1,4 +1,4 @@
-// Optional integration test. Build the archived 0.3.0 source before starting.
+// Optional integration test using archived 0.3.0 or 0.4.0 web assets.
 // Serve both real builds from the same transient origin without copying files.
 import { chromium, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -9,6 +9,10 @@ import { join } from 'node:path'
 import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const previous = process.argv[2] || '.tools/previous03/dist'
+const previousVersion = process.argv[3] || '0.3.0'
+assert.ok(['0.3.0', '0.4.0'].includes(previousVersion), 'Unknown previous build')
+const mobile = previousVersion === '0.4.0'
+const previousDatabase = previousVersion === '0.3.0' ? 1 : 2
 const current = 'dist'
 for (const site of [previous, current])
   for (const name of ['index.html', 'sw.js'])
@@ -27,6 +31,17 @@ try {
   context.setDefaultTimeout(12000)
   const url = urlBase + '/nianlun/'
   const p = await context.newPage()
+  if (mobile) await p.setViewportSize({ width: 390, height: 844 })
+  const buttonGap = async () => {
+    const fab = p.locator('.nl-fab')
+    await expect(fab).toHaveCSS('opacity', '1')
+    return fab.evaluate((button) =>
+      Math.round(
+        document.querySelector('nav').getBoundingClientRect().top -
+          button.getBoundingClientRect().bottom,
+      ),
+    )
+  }
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   const today = new Date('2026-12-13T15:00:00+08:00')
@@ -57,7 +72,8 @@ try {
   }
   await p.goto(url)
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
-  assert.equal(await databaseVersion(), 1)
+  assert.equal(await databaseVersion(), previousDatabase)
+  if (mobile) assert.ok((await buttonGap()) < 0, 'Expected the old overlapping button')
   await act('quick').click()
   await p.locator('[name=name]').fill('练琴')
   await p.locator('dialog[open] [type=submit]').click()
@@ -66,7 +82,7 @@ try {
   await write('旧版第二笔')
   await expect(amount).toHaveText('40')
   await act('page:settings').click()
-  await expect(p.locator('.nl-version')).toContainText('v0.3.0')
+  await expect(p.locator('.nl-version')).toContainText('v' + previousVersion)
   const old = await exportRows()
   assert.equal(old.rows.filter((v) => v.value?.kind === 'entry').length, 2)
   origin = staticSite(current)
@@ -80,9 +96,11 @@ try {
   assert.deepEqual(migrated.rows, old.rows)
   await act('page:home').click()
   await expect(amount).toHaveText('40')
+  if (mobile) assert.equal(await buttonGap(), 14)
   await context.setOffline(true)
   await p.reload()
   await expect(amount).toHaveText('40')
+  if (mobile) assert.equal(await buttonGap(), 14)
   await p.locator('.nl-cell.chosen').click()
   await write('离线新笔')
   await p.reload()
@@ -99,9 +117,9 @@ try {
     )
   assert.deepEqual(errors, [])
   console.log(
-    'Chrome: 0.3.0 →',
+    `Chrome: ${previousVersion} →`,
     version,
-    'via worker, IndexedDB 1 → 2. Offline 40 → 60. All old entities and vector clocks intact.',
+    `via worker, IndexedDB ${previousDatabase} → 2. Offline 40 → 60. All old entities and vector clocks intact.`,
   )
 } finally {
   await browser?.close()
