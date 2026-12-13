@@ -1,0 +1,150 @@
+import { Journal } from '../domain/journal'
+import {
+  bodySchema,
+  keyOf,
+  uid,
+  versionSchema,
+  rowMap,
+  type Rows,
+  type Key,
+  type Body,
+  type Version,
+} from '../domain/model'
+
+/** Local metadata never leaves the device. The actor is new on restore, including
+ * when two devices import the same file while both are offline. */
+export interface Head {
+  actor: string
+  epoch: string
+  revision: number
+  hasRecovery: boolean
+  owner: string | null
+  linked: boolean
+  lastSync: number | null
+}
+export function newHead(): Head {
+  return {
+    actor: uid(),
+    epoch: uid(),
+    revision: 0,
+    hasRecovery: false,
+    owner: null,
+    linked: false,
+    lastSync: null,
+  }
+}
+export interface Snapshot {
+  head: Head
+  rows: Rows
+}
+export interface Write {
+  expected: number
+  head: Head
+  updates: Version[]
+  replace: boolean
+}
+/** A driver must save the pre-import checkpoint, changes and metadata atomically. */
+export interface Driver {
+  read(): Promise<Snapshot>
+  commit(write: Write): Promise<boolean>
+  recovery(): Promise<Rows | null>
+  close(): void
+}
+export function validatedRows(data: unknown[]): Rows {
+  const rows = rowMap(data.map((v) => versionSchema.parse(v)))
+  new Journal(rows)
+  return rows
+}
+export type Edit = { key: Key; value: Body | null }
+export const put = (value: Body): Edit => ({ key: keyOf(value), value })
+export const remove = (value: Body): Edit => ({ key: keyOf(value), value: null })
+
+export class Conflict extends Error {
+  constructor(
+    readonly latest: Snapshot,
+    readonly key?: Key,
+  ) {
+    super(key ? '另一处已修改这项内容，草稿仍在。请核对后再保存。' : '手记已经变化，请重新核对。')
+  }
+}
+export function sameClock(a: Version | undefined, b: Version | undefined) {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    Object.keys(a.clock).length === Object.keys(b.clock).length &&
+    Object.entries(a.clock).every(([key, n]) => b.clock[key] === n)
+  )
+}
+export class Repository {
+  constructor(
+    readonly driver: Driver,
+    readonly notify: (revision: number) => void = () => {},
+  ) {}
+  async edit(base: Snapshot, edits: Edit[], guards: Key[] = []) {
+    // Check only touched entities. A simultaneous append to the same activity
+    // is independent of this write. An import invalidates every open form.
+    let current = base
+    if (!edits.length || new Set(edits.map((e) => e.key)).size !== edits.length)
+      throw new Error('无效的修改')
+    for (let tries = 0; tries < 8; tries++) {
+      if (current.head.epoch !== base.head.epoch) throw new Conflict(current)
+      for (const key of [...guards, ...edits.map((e) => e.key)]) {
+        if (!sameClock(current.rows.get(key), base.rows.get(key))) throw new Conflict(current, key)
+      }
+      const { actor } = current.head
+      const undo: Edit[] = []
+      const updates: Version[] = edits.map(({ key, value }) => {
+        const previous = current.rows.get(key)
+        undo.push({ key, value: previous?.value ?? null })
+        const clock = { ...previous?.clock }
+        clock[actor] = (clock[actor] ?? 0) + 1
+        const parsed = value === null ? null : bodySchema.parse(value)
+        if (parsed && keyOf(parsed) !== key) throw new Error('标识不匹配')
+        return { key, clock, changedAt: Date.now(), value: parsed }
+      })
+      const next = await this.write(current, updates)
+      if (next) return { snapshot: next, undo }
+      current = await this.driver.read()
+    }
+    throw new Conflict(current)
+  }
+
+  async replace(base: Snapshot, rows: Rows) {
+    const next = await this.write(base, [...rows.values()], { ...newHead(), hasRecovery: true }, true)
+    if (!next) throw new Conflict(await this.driver.read())
+    return next
+  }
+
+  async reconcile(
+    base: Snapshot,
+    updates: Version[],
+    metadata: Partial<Pick<Head, 'owner' | 'linked' | 'lastSync'>>,
+  ) {
+    const next = await this.write(base, updates, metadata)
+    if (!next) throw new Conflict(await this.driver.read())
+    return next
+  }
+
+  private async write(
+    current: Snapshot,
+    updates: Version[],
+    fields: Partial<Head> = {},
+    replace = false,
+  ): Promise<Snapshot | null> {
+    const expected = current.head.revision
+    const head = { ...current.head, ...fields, revision: expected + 1 }
+    const rows: Rows = replace ? new Map() : new Map(current.rows)
+    for (const v of updates) rows.set(v.key, v)
+    new Journal(rows)
+    const saved = await this.driver.commit({ expected, head, updates, replace })
+    if (!saved) return null
+    // Notification is best effort. A channel failure must never turn a
+    // successful database commit into a retry.
+    try {
+      this.notify(head.revision)
+    } catch {
+      /* reload on focus */
+    }
+    return { head, rows }
+  }
+}

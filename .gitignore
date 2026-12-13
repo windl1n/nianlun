@@ -54,3 +54,9 @@ GoogleService-Info.plist
 backups/
 exports/
 private-data/
+
+# Project-local runtimes, Android SDK, caches and deliverables
+.tools/
+artifacts/
+
+dist-android/
