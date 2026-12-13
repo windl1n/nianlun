@@ -283,8 +283,24 @@ test.describe('移动触摸', () => {
     const plusBtn = p.locator('.nl-fab')
     await expect(plusBtn).toHaveCSS('opacity', '1')
     const cdp = await p.context().newCDPSession(p)
+    const scroller = p.locator('.nl-app')
+    const groups = p.locator('.nl-day-group')
+    await expect(groups).toHaveCount(10)
+    // The native status bar, navigation and WebView height vary across devices.
+    // Only start inside the visible stream, above the fixed action and navigation.
+    const { x, startY, endY } = await p.locator('.nl-stream').evaluate((stream) => {
+      const area = stream.getBoundingClientRect()
+      const viewport = stream.closest('.nl-app')!.getBoundingClientRect()
+      const header = document.querySelector('.nl-top')!.getBoundingClientRect()
+      const x = Math.round(area.left + area.width * 0.38)
+      const startY = Math.floor(Math.min(viewport.bottom, area.bottom) - 18)
+      const endY = Math.ceil(header.bottom + 70)
+      if (!stream.contains(document.elementFromPoint(x, startY)) || startY - endY < 100)
+        throw Error(`No visible stream to swipe at ${x},${startY}`)
+      return { x, startY, endY }
+    })
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 130, y }] : [] })
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x, y }] : [] })
     async function tap(target: Locator) {
       if (process.env.NIANLUN_TEST_AVD !== '1') return target.tap()
       // WebView is attached via CDP, not a Playwright-created hasTouch context.
@@ -299,12 +315,16 @@ test.describe('移动触摸', () => {
       })
       await touch('touchEnd')
     }
-    const groups = p.locator('.nl-day-group')
-    await expect(groups).toHaveCount(10)
-    await touch('touchStart', 565)
-    for (let y = 530; y > 170; y -= 45) await touch('touchMove', y)
-    await expect(plusBtn).toHaveCSS('pointer-events', 'none')
-    await touch('touchEnd')
+    const initialTop = await scroller.evaluate((el) => el.scrollTop)
+    await touch('touchStart', startY)
+    try {
+      for (let i = 1; i <= 9; i++)
+        await touch('touchMove', Math.round(startY + ((endY - startY) * i) / 9))
+      await expect(plusBtn).toHaveCSS('pointer-events', 'none')
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(initialTop + 40)
+    } finally {
+      await touch('touchEnd')
+    }
     await expect(plusBtn).toHaveCSS('opacity', '1')
     for (let i = 0; i < 3; i++) {
       const before = await groups.count()

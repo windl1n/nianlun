@@ -2,8 +2,13 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    . "$PSScriptRoot/env.ps1"
-    node scripts/verify-web.mjs
+    # Archiving a second checkout must not retarget the caller's Android
+    # SDK, signing profile or Gradle cache. Only Node is needed here.
+    $Node = Join-Path (Get-Location) '.tools/node24/node_modules/node-win-x64/bin/node.exe'
+    if (-not (Test-Path -LiteralPath $Node -PathType Leaf)) {
+        $Node = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+    & $Node scripts/verify-web.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Web verification failed' }
     $Version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid package version' }

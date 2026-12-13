@@ -4,7 +4,7 @@
 
 **0.4.0 本地试用版**　Android 和 Web PWA 均可离线使用，无须账号。Google Drive 双向同步已接入，已用模拟服务测试，尚未用真实账号或实体手机验收。没有公开仓库、推送、部署或正式发布。
 
-[开发进度与恢复入口](docs/进度.md) · [26 项验收矩阵](docs/验收矩阵.md) · [真机和一周试用表](docs/试用与真机验收.md) · [更新记录](CHANGELOG.md)
+[本地验收与文件校验值](docs/0.4.0-本地验收.md) · [开发进度与恢复入口](docs/进度.md) · [26 项验收矩阵](docs/验收矩阵.md) · [真机和一周试用表](docs/试用与真机验收.md) · [更新记录](CHANGELOG.md)
 
 ## 先试用
 
@@ -44,6 +44,7 @@ npm run preview
 ```powershell
 npm ci
 npm run check
+npm run test:preview
 npm run test:install
 npm run android:debug
 npm run android:candidate
