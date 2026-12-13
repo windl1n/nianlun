@@ -1,0 +1,151 @@
+import {
+  test,
+  expect,
+  act,
+  nav,
+  boot,
+  restoreJSON,
+  dialog,
+  submit,
+  createPiano,
+  record,
+  demo,
+} from './fixtures'
+import { entry, fixture } from '../fixtures'
+import { exportFile } from '../../src/domain/backup'
+import { plus } from '../../src/domain/calendar'
+import type { Page } from '@playwright/test'
+
+test('默认分类改名后再建未分类活动，不覆盖原名称和归属', async ({ page: p }) => {
+  await boot(p)
+  await createPiano(p)
+  await record(p, 20)
+  await nav(p, 'activities')
+  await p.getByLabel('编辑分类 未分类').click()
+  await dialog(p).locator('[name=catTitle]').fill('演奏')
+  await submit(p)
+  await act(p, 'new').click()
+  await dialog(p).locator('[name=name]').fill('随笔')
+  await submit(p)
+  await expect(p.getByLabel('编辑分类 未分类')).toBeVisible()
+  await expect(p.getByLabel('编辑分类 演奏')).toBeVisible()
+  await nav(p, 'home')
+  await expect(p.locator('.nl-entry')).toContainText('演奏')
+})
+const overflow = async (p: Page) => {
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(1)
+  const clipped = await p
+    .locator('dialog[open],.nl-bar,.nl-main,.nl-forest,.nl-grid,.nl-setting,.nl-ring-box,.nl-stat-prefs')
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 2)
+        .map((n) => n.className + ' ' + n.clientWidth + '/' + n.scrollWidth),
+    )
+  expect(clipped).toEqual([])
+}
+const shot = async (p: Page, name: string) => {
+  if (process.env.NIANLUN_REVIEW)
+    await p.screenshot({ path: 'artifacts/review/' + name + '.png', animations: 'disabled' })
+}
+for (const [width, height, color] of [
+  [320, 640, 'dark'],
+  [360, 780, 'light'],
+  [390, 844, 'dark'],
+  [640, 760, 'light'],
+  [768, 1024, 'dark'],
+  [1024, 780, 'light'],
+  [1440, 980, 'dark'],
+] as const) {
+  test('界面巡检 ' + width + 'px ' + color, async ({ page: p }) => {
+    const save = (name: string) => shot(p, width + '-' + color + '-' + name)
+    await p.setViewportSize({ width, height })
+    await p.emulateMedia({ colorScheme: color })
+    await boot(p)
+    await overflow(p)
+    await save('first')
+    await expect(p.locator('nav button:visible')).toHaveText(
+      width <= 640 ? ['记录', '活动', '年轮'] : ['记录', '活动', '年轮', '设置'],
+    )
+    if (width <= 640) {
+      await expect(p.locator('.nl-cog')).toBeVisible()
+      await expect(p.locator('.nl-fab')).toBeVisible()
+    }
+    await demo(p)
+    await overflow(p)
+    await save('home')
+    await p.locator('.nl-cell.chosen').first().click()
+    await overflow(p)
+    await save('entry')
+    await p.keyboard.press('Escape')
+    await expect(dialog(p)).toHaveCount(0)
+    await nav(p, 'activities')
+    await overflow(p)
+    await save('activities')
+    await act(p, 'new').click()
+    await overflow(p)
+    await save('new')
+    await p.keyboard.press('Escape')
+    await nav(p, 'ring')
+    for (const mode of ['month', 'stack', 'year', 'years']) {
+      await act(p, 'mode:' + mode).click()
+      await expect(p.locator('#nl-stats-graph')).toBeVisible()
+      await overflow(p)
+      await save(mode)
+    }
+    await nav(p, 'settings')
+    await overflow(p)
+    await save('settings')
+    await nav(p, 'home')
+    if (width === 1440) {
+      await act(p, 'sim').click()
+      await expect(p.locator('.nl-fab')).toBeVisible()
+      await expect(p.locator('nav button:visible')).toHaveCount(3)
+      await save('preview')
+      await act(p, 'sim').click()
+      await expect(p.locator('nav button:visible')).toHaveCount(4)
+    }
+  })
+}
+test.describe('移动触摸', () => {
+  test.use({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true })
+  test('手指翻阅时加号消隐，加载 39 天流水跨周无重复，停下可直接补记', async ({ page: p }) => {
+    await boot(p)
+    const dates = Array.from({ length: 39 }, (_, i) => plus('2026-12-13', -i))
+    await restoreJSON(p, exportFile(fixture(dates.map((date, i) => entry('item' + i, { date })))))
+    await nav(p, 'home')
+    const plusBtn = p.locator('.nl-fab')
+    await expect(plusBtn).toHaveCSS('opacity', '1')
+    const cdp = await p.context().newCDPSession(p)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 130, y }] : [] })
+    const groups = p.locator('.nl-day-group')
+    await expect(groups).toHaveCount(10)
+    await touch('touchStart', 565)
+    for (let y = 530; y > 170; y -= 45) await touch('touchMove', y)
+    await expect(plusBtn).toHaveCSS('pointer-events', 'none')
+    await touch('touchEnd')
+    await expect(plusBtn).toHaveCSS('opacity', '1')
+    for (let i = 0; i < 3; i++) {
+      const before = await groups.count()
+      if (before === dates.length) break
+      await p.locator('.nl-stream-end').scrollIntoViewIfNeeded()
+      await expect.poll(() => groups.count()).toBeGreaterThan(before)
+    }
+    await expect(groups).toHaveCount(dates.length)
+    expect(await groups.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-stream-date')))).toEqual(
+      dates,
+    )
+    await expect(p.locator('.nl-old-week')).toHaveCount(5)
+    await expect(p.locator('.nl-entry')).toHaveCount(39)
+    await expect(plusBtn).toHaveCSS('opacity', '1')
+    await plusBtn.tap()
+    await expect(dialog(p)).toBeVisible()
+    await p.keyboard.press('Escape')
+    await act(p, 'week:-1').tap()
+    await expect(groups.first()).toHaveAttribute('data-stream-date', '2026-12-06')
+    await act(p, 'focus:2026-12-03').tap()
+    await expect(groups.first()).toHaveAttribute('data-stream-date', '2026-12-03')
+  })
+})

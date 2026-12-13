@@ -43,7 +43,7 @@ function submit() {
   const existing = cat.value ?? db.categories.find((c) => c.name === '未分类')
   const parent: Category = existing ?? {
     kind: 'category',
-    id: 'uncategorized',
+    id: db.cats.has('uncategorized') ? uid() : 'uncategorized',
     name: '未分类',
     icon: 'sprout',
     color: 'pine',

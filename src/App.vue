@@ -33,6 +33,7 @@ import ImportDialog from './components/ImportDialog.vue'
 import MonthDialog from './components/MonthDialog.vue'
 import Details from './components/Details.vue'
 import Picker from './components/Picker.vue'
+import FilterDialog from './components/FilterDialog.vue'
 const nav = [
   ['home', 'notebook-text', '记录'],
   ['activities', 'layers', '活动'],
@@ -167,6 +168,13 @@ onMounted(async () => {
       />
       <CategoryDialog v-else-if="modal.type === 'category'" :cat="modal.cat" />
       <ImportDialog v-else-if="modal.type === 'import'" :preview="modal.preview" />
+      <FilterDialog
+        v-else-if="modal.type === 'filter'"
+        :mode="modal.mode"
+        :id="modal.id"
+        :key="modal.mode"
+      />
+      <FilterDialog v-else-if="modal.type === 'combo'" mode="menu" :id="modal.id" key="menu" />
       <Details
         v-else-if="modal.type === 'detail' || modal.type === 'fix'"
         :key="modal.type + snapshot!.head.revision"
