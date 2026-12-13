@@ -111,7 +111,7 @@ function click(e: MouseEvent) {
     case 'mode':
       view.mode = key as Stats['mode']
       view.frameYear = key === 'years' ? Math.min(yearN(today.value), yearN(view.rd) + 5) : null
-      if (btn.closest('.nl-ring-right')) window.scrollTo(0, 0)
+      if (btn.closest('.nl-ring-right')) document.querySelector('.nl-app')?.scrollTo(0, 0)
       break
     case 'stack-order':
       view.stackReverse = !view.stackReverse

@@ -1,0 +1,85 @@
+// This harness only targets the project's disposable, named emulator.
+import { _android } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+import assert from 'node:assert/strict'
+
+export const appId = 'app.nianlun.trial'
+export const out = 'artifacts/avd/'
+mkdirSync(out, { recursive: true })
+const port = 5077
+const serial = 'emulator-5580'
+export const adb = (...args) =>
+  execFileSync('adb', ['-P', String(port), '-s', serial, ...args], {
+    windowsHide: true,
+    timeout: 30000,
+    encoding: 'utf8',
+  })
+assert.equal(
+  adb('emu', 'avd', 'name').split(/\r?\n/)[0].trim(),
+  'nianlun_qa',
+  'Use the dedicated nianlun_qa emulator only',
+)
+assert.equal(adb('shell', 'getprop', 'ro.kernel.qemu').trim(), '1')
+export const shell = (...args) => adb('shell', ...args).trim()
+export const shot = (name) =>
+  writeFileSync(
+    out + name + '.png',
+    execFileSync('adb', ['-P', String(port), '-s', serial, 'exec-out', 'screencap', '-p'], {
+      windowsHide: true,
+      timeout: 15000,
+      maxBuffer: 8000000,
+    }),
+  )
+export async function webView(callback) {
+  const devices = await _android.devices({ port, omitDriverInstall: true })
+  try {
+    const d = devices.find((v) => v.serial() === serial)
+    d.setDefaultTimeout(12000)
+    const w = await d.webView({ pkg: appId })
+    const p = await w.page()
+    p.setDefaultTimeout(8000)
+    const errors = []
+    p.on('pageerror', (err) => errors.push(err.message))
+    await p.locator('.nl-app').waitFor()
+    assert.equal(new URL(p.url()).origin, 'https://localhost')
+    assert.equal(await p.evaluate(() => window.Capacitor?.getPlatform()), 'android')
+    await callback(p)
+    assert.deepEqual(errors, [])
+  } catch (e) {
+    shot('failure')
+    throw e
+  } finally {
+    for (const d of devices) await d.close()
+  }
+}
+export function cold() {
+  shell('am', 'force-stop', appId)
+  const result = shell('am', 'start', '-W', '-n', appId + '/.MainActivity')
+  assert.match(result, /Status: ok/)
+  assert.match(result, /LaunchState: COLD/)
+}
+export const act = (p, k) => p.locator('[data-act="' + k + '"]:visible').first()
+export const back = () => shell('input', 'keyevent', '4')
+export const tree = () => {
+  shell('uiautomator', 'dump', '/sdcard/nianlun-qa-ui.xml')
+  return shell('cat', '/sdcard/nianlun-qa-ui.xml')
+}
+export function tapNode(node) {
+  const m = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+  if (!m) throw new Error('Missing Android selection bounds')
+  const [x, y, r, b] = m.slice(1).map(Number)
+  shell('input', 'tap', String(Math.trunc((x + r) / 2)), String(Math.trunc((y + b) / 2)))
+}
+export async function waitNode(filter) {
+  for (let i = 0; i < 4; i++) {
+    await delay(500)
+    const node = tree()
+      .match(/<node\b[^>]*>/g)
+      ?.find((n) => filter.test(n))
+    if (node) return node
+  }
+  shot('system-dialog')
+  throw new Error('Did not find expected Android control ' + filter)
+}

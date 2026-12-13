@@ -98,8 +98,31 @@ html:has(dialog[open]) {
 #treediary .nl-note span {
   overflow-wrap: anywhere;
 }
+/* WebView 124 makes an inline-size container the containing block of fixed
+   children. Keep that container at viewport height and scroll inside it. */
+#treediary {
+  height: 100vh;
+  height: 100dvh;
+}
 #treediary .nl-app {
-  min-height: 100dvh;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+#treediary .nl-app:has(dialog[open]) {
+  overflow-y: hidden;
+}
+@container (min-width: 825px) {
+  #treediary .nl-home:not(:has(.nl-activity-name)) .nl-forest {
+    min-height: 308px;
+  }
+  #treediary .nl-home:not(:has(.nl-activity-name)) .nl-forest-graph {
+    width: 224px;
+    top: 50%;
+  }
+  #treediary .nl-grid > .nl-more {
+    min-height: 96px;
+  }
 }
 @container (max-width:640px) {
   #treediary .nl-empty {

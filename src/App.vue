@@ -55,7 +55,7 @@ function onScroll() {
 function simulate() {
   sim.value = !sim.value
   document.getElementById('treediary')!.toggleAttribute('data-sim', sim.value)
-  window.scrollTo(0, 0)
+  document.querySelector('.nl-app')?.scrollTo(0, 0)
 }
 function add() {
   quick((view.page === 'home' && view.focus) || undefined)

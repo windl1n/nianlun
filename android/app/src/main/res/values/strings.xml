@@ -2,6 +2,4 @@
 <resources>
     <string name="app_name">年轮</string>
     <string name="title_activity_main">年轮</string>
-    <string name="package_name">app.nianlun.trial</string>
-    <string name="custom_url_scheme">app.nianlun.trial</string>
 </resources>

@@ -218,7 +218,7 @@ export function navigate(page: Page, writeHash = true, mode?: Stats['mode']) {
   modal.value = null
   confirmBox.value = null
   if (writeHash) history.replaceState(null, '', '#/' + page)
-  window.scrollTo(0, 0)
+  document.querySelector('.nl-app')?.scrollTo(0, 0)
 }
 export function quick(date?: string, cat?: string) {
   checkDay()

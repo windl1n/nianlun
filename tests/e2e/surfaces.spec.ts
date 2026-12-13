@@ -71,6 +71,8 @@ for (const [width, height, color] of [
     if (width <= 640) {
       await expect(p.locator('.nl-cog')).toBeVisible()
       await expect(p.locator('.nl-fab')).toBeVisible()
+      await expect(p.locator('.nl-fab')).toBeInViewport({ ratio: 1 })
+      await expect(p.locator('nav')).toBeInViewport({ ratio: 1 })
     }
     await demo(p)
     await overflow(p)
