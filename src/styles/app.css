@@ -1,0 +1,118 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: light-dark(#f6f7f3, #111c19);
+  color-scheme: light dark;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+#treediary .nl-start {
+  padding: 12vh 24px;
+  min-height: 100dvh;
+  text-align: center;
+}
+#treediary .nl-start p {
+  margin: 0 auto 20px;
+  max-width: 420px;
+}
+#treediary .nl-art-shell {
+  display: contents;
+}
+#treediary .nl-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  background: var(--highlight);
+  color: var(--heavy);
+  font-size: 13px;
+  padding: 7px;
+}
+#treediary .nl-demo .nl-link {
+  font-size: 13px;
+}
+#treediary .nl-error-card {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--paper));
+  border-radius: 12px;
+  padding: 12px 15px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+#treediary .nl-dialog .nl-error-card {
+  margin-top: 14px;
+}
+#treediary .nl-main > .nl-error-card {
+  position: sticky;
+  top: 8px;
+  z-index: 28;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+}
+#treediary .nl-preview {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 12px 14px;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+#treediary .nl-preview dt {
+  color: var(--sub);
+}
+#treediary .nl-preview dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#treediary .nl-records {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+}
+#treediary .nl-records summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--forest);
+  padding: 4px 0;
+}
+#treediary .nl-records .nl-entry {
+  font-size: 14px;
+}
+#treediary :is(button, summary, svg):focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+#treediary .nl-picker-caption + .nl-activity-search {
+  margin-bottom: 12px;
+}
+#treediary .nl-date-pick input {
+  font-size: 16px;
+}
+#treediary .nl-note span {
+  overflow-wrap: anywhere;
+}
+#treediary .nl-app {
+  min-height: 100dvh;
+}
+@container (max-width:640px) {
+  #treediary .nl-empty {
+    text-align: center;
+  }
+  #treediary .nl-setting {
+    flex-wrap: wrap;
+  }
+  #treediary .nl-setting > div {
+    flex: 1;
+    min-width: 120px;
+  }
+  #treediary .nl-preview {
+    font-size: 13px;
+  }
+}

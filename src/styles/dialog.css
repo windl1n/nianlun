@@ -1,0 +1,471 @@
+#treediary .nl-dialog {
+  box-sizing: border-box;
+  width: min(438px, calc(100% - 32px));
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ui);
+  border: 0;
+  border-radius: 23px;
+  max-height: 90dvh;
+  padding: 26px;
+  margin: auto;
+  overflow: auto;
+  box-shadow: 0 20px 80px #08231b24;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#treediary .nl-dialog::backdrop {
+  background: rgba(17, 33, 27, 0.34);
+  backdrop-filter: blur(4px);
+}
+#treediary .nl-dialog form {
+  padding: 0;
+  margin: 0;
+}
+#treediary .nl-modal-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 19px;
+}
+#treediary .nl-modal-title h2 {
+  font-size: 20px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.45;
+  flex: 1;
+}
+#treediary .nl-modal-title .nl-mini {
+  background: var(--tint-bg);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+#treediary .nl-meta-row {
+  color: var(--sub);
+  font-size: 14px;
+}
+#treediary .nl-date-pick {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 500;
+  gap: 7px;
+  position: relative;
+  color: var(--ink);
+  font-size: 14px;
+  flex: none;
+  background: var(--tint-bg);
+  border-radius: 10px;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+#treediary .nl-date-pick.ring-date {
+  font-size: 18px;
+  font-weight: 600;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+}
+#treediary .nl-date-pick.ring-date svg:first-child {
+  display: none;
+}
+#treediary .nl-date-pick :is(svg:first-child, svg:last-of-type):not(#nl-stats-graph) {
+  width: 16px;
+}
+#treediary .nl-date-pick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+}
+#treediary .nl-date-pick input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+}
+#treediary .nl-dials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 23px auto 24px;
+  gap: 12px;
+}
+#treediary .nl-dial-wrap {
+  text-align: center;
+  flex: 1;
+  min-width: 0;
+  max-width: 255px;
+}
+#treediary .nl-dial-wrap > span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sub);
+}
+#treediary .nl-dial-wrap.small {
+  flex: 0.52;
+}
+#treediary .nl-dial-wrap.small > span {
+  color: var(--quiet);
+}
+#treediary .nl-dial {
+  margin-top: 10px;
+  position: relative;
+  isolation: isolate;
+  --row: 52px;
+}
+#treediary .nl-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  position: relative;
+  z-index: 1;
+  scroll-snap-type: y mandatory;
+  overflow-y: auto;
+  height: calc(var(--row) * 3);
+  padding: var(--row) 0;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 27%, #000 73%, transparent);
+  user-select: none;
+}
+#treediary .nl-scroll::-webkit-scrollbar {
+  display: none;
+}
+#treediary .nl-scroll button {
+  height: var(--row);
+  flex: none;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  cursor: ns-resize;
+  font: 500 26px/1 var(--numbers);
+  color: var(--quiet);
+  touch-action: pan-y;
+  user-select: none;
+}
+#treediary .nl-band {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: var(--row);
+  height: var(--row);
+  background: var(--highlight);
+  border-radius: 12px;
+}
+#treediary .nl-scroll button.sel {
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--forest);
+}
+#treediary .small .nl-band {
+  background: var(--tint-bg);
+}
+#treediary .small .nl-scroll button {
+  font-size: 18px;
+  font-weight: 400;
+}
+#treediary .small .nl-scroll button.sel {
+  color: var(--sub);
+  font-size: 23px;
+  font-weight: 500;
+}
+#treediary .nl-note-field,
+#treediary .nl-pos {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 9px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  margin-bottom: 16px;
+  color: var(--sub);
+  font-size: 14px;
+}
+#treediary .nl-note-field input,
+#treediary .nl-pos input {
+  background: none;
+  border: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+#treediary .nl-note-field input::placeholder {
+  color: var(--quiet);
+}
+#treediary .nl-pos label {
+  flex: 1;
+}
+#treediary .nl-pos .nl-mini {
+  background: var(--tint-bg);
+}
+#treediary .nl-pos input {
+  font-weight: 600;
+  font-size: 16px;
+  text-align: center;
+  max-width: 64px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+#treediary .nl-pos input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#treediary .nl-submit-row,
+#treediary .nl-formrow,
+#treediary .nl-op {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+#treediary .nl-submit-row {
+  margin-top: 20px;
+}
+#treediary .nl-submit-row .nl-pri,
+#treediary .nl-formrow > *,
+#treediary .nl-op > * {
+  flex: 1;
+  min-width: 0;
+}
+#treediary .nl-submit-row .nl-mini {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  color: var(--danger);
+}
+#treediary .nl-picker-caption {
+  color: var(--sub);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+#treediary .nl-pick {
+  padding: 10px 4px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  border-radius: 12px;
+}
+#treediary .nl-pick b {
+  flex: 1;
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+#treediary .nl-pick > span:nth-last-child(2) {
+  font-size: 14px;
+  color: var(--sub);
+}
+#treediary .nl-pick > svg {
+  color: var(--quiet);
+}
+#treediary .nl-picker {
+  margin-bottom: 14px;
+}
+#treediary .nl-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  position: fixed;
+  z-index: 99;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--heavy);
+  color: var(--paper);
+  box-shadow: 0 4px 25px #0d30222b;
+  border-radius: 16px;
+  width: max-content;
+  max-width: 93%;
+  padding: 12px 20px;
+  font-size: 14px;
+}
+#treediary .nl-note.up {
+  opacity: 1;
+  pointer-events: auto;
+}
+#treediary .nl-note button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  flex: none;
+  margin-left: 9px;
+}
+#treediary .nl-detail-total {
+  background: var(--highlight);
+  color: var(--forest);
+  display: flex;
+  gap: 12px;
+  padding: 20px 18px;
+  border-radius: 14px;
+  margin: 18px 0;
+}
+#treediary .nl-detail-total div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+#treediary .nl-detail-total strong {
+  font: 550 25px var(--numbers);
+}
+#treediary .nl-detail-total small {
+  font: 400 13px var(--ui);
+  margin-inline: 4px;
+}
+#treediary .nl-detail-prog {
+  margin-bottom: 20px;
+}
+#treediary .nl-detail-prog > div,
+#treediary .nl-past > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#treediary .nl-past {
+  margin-bottom: 18px;
+  font-size: 14px;
+  color: var(--sub);
+}
+#treediary .nl-op {
+  gap: 9px;
+  margin: 20px 0 14px;
+}
+#treediary .nl-op .nl-secondary {
+  padding: 0 8px;
+  font-size: 14px;
+}
+#treediary .nl-op button:first-child {
+  flex: 1.25;
+}
+#treediary .nl-confirm-copy {
+  margin-bottom: 24px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+#treediary .nl-formrow button {
+  height: 44px;
+  font-size: 15px;
+}
+#treediary .nl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--sub);
+}
+#treediary .nl-field input,
+#treediary select {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px;
+  color: var(--ink);
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 15px;
+}
+#treediary .nl-setting select {
+  width: auto;
+  flex: none;
+  font-size: 14px;
+}
+#treediary .nl-formbody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 21px;
+}
+#treediary .nl-icon-pick {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+#treediary .nl-icon-pick label {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  cursor: pointer;
+  color: var(--sub);
+  border-radius: 9px;
+}
+#treediary .nl-icon-pick label:has(:checked) {
+  color: var(--forest);
+  background: var(--highlight);
+}
+#treediary .nl-switch:focus-within,
+#treediary .nl-icon-pick label:focus-within,
+#treediary .nl-date-pick:focus-within {
+  outline: 2px solid var(--forest);
+}
+#treediary .nl-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  min-height: 26px;
+}
+#treediary .nl-tick input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--forest);
+  cursor: pointer;
+}
+#treediary .nl-tick span {
+  color: var(--quiet);
+  margin-left: auto;
+  font-size: 12px;
+}
+#treediary .nl-filter-list {
+  margin-bottom: 16px;
+}
+#treediary .nl-filter-cat {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+#treediary .nl-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-left: 27px;
+  margin-top: 5px;
+  color: var(--sub);
+}
+#treediary .nl-choices :has(input:disabled) {
+  opacity: 0.54;
+}
+#treediary .nl-history-list {
+  margin-top: 18px;
+}
+#treediary .nl-past-line {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-block: 13px;
+  font-size: 14px;
+}
+#treediary .nl-past-line b {
+  margin-left: auto;
+  font-weight: 500;
+}

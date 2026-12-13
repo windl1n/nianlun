@@ -32,6 +32,10 @@ android {
         unitTests.includeAndroidResources = true
         unitTests.all {
             systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            systemProperty 'maven.repo.local', new File(gradle.gradleUserHomeDir, 'robolectric').absolutePath
+            systemProperty 'user.home', gradle.gradleUserHomeDir.absolutePath
+            // Keep Robolectric's native SQLite filenames below MAX_PATH on Windows.
+            systemProperty 'java.io.tmpdir', gradle.gradleUserHomeDir.absolutePath
         }
     }
 }

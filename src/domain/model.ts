@@ -107,7 +107,7 @@ export function readStats(saved: unknown = {}): Stats {
   return Object.fromEntries(
     Object.entries(statFields).map(([key, [fallback, , choices]]) => [
       key,
-      choices.some(([v]) => v === source[key]) ? source[key] : fallback,
+      choices.some((choice) => choice[0] === source[key]) ? source[key] : fallback,
     ]),
   ) as Stats
 }

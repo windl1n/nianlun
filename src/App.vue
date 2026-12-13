@@ -1,0 +1,197 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { App as MobileApp } from '@capacitor/app'
+import { Icon } from './ui/icons'
+import {
+  initialize,
+  ready,
+  view,
+  fatal,
+  modal,
+  confirmBox,
+  busy,
+  toast,
+  switchDemo,
+  snapshot,
+  demo,
+  native,
+  navigate,
+  close,
+  quick,
+  refresh,
+} from './ui/store'
+import Home from './components/Home.vue'
+import Activities from './components/Activities.vue'
+import Ring from './components/Ring.vue'
+import Settings from './components/Settings.vue'
+import Failure from './components/Failure.vue'
+import Sheet from './components/Sheet.vue'
+import EntryDialog from './components/EntryDialog.vue'
+import ActivityDialog from './components/ActivityDialog.vue'
+import CategoryDialog from './components/CategoryDialog.vue'
+import ImportDialog from './components/ImportDialog.vue'
+import MonthDialog from './components/MonthDialog.vue'
+import Details from './components/Details.vue'
+import Picker from './components/Picker.vue'
+const nav = [
+  ['home', 'notebook-text', '记录'],
+  ['activities', 'layers', '活动'],
+  ['ring', 'target', '年轮'],
+  ['settings', 'settings', '设置'],
+] as const
+const sim = ref(false),
+  scrolling = ref(false)
+let timer: ReturnType<typeof setTimeout>
+function onScroll() {
+  if (view.page !== 'home' || modal.value || document.getElementById('treediary')!.clientWidth > 640)
+    return
+  scrolling.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    scrolling.value = false
+  }, 260)
+}
+function simulate() {
+  sim.value = !sim.value
+  document.getElementById('treediary')!.toggleAttribute('data-sim', sim.value)
+  window.scrollTo(0, 0)
+}
+function add() {
+  quick((view.page === 'home' && view.focus) || undefined)
+}
+function reload() {
+  location.reload()
+}
+onMounted(async () => {
+  await initialize()
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  if (native) {
+    await MobileApp.addListener('backButton', () => {
+      const dialog = Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+      if (dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+      else if (view.page !== 'home') navigate('home')
+      else void MobileApp.minimizeApp()
+    })
+    await MobileApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void refresh()
+    })
+  }
+})
+</script>
+<template>
+  <div v-if="fatal" class="nl-start" role="alert">
+    <p>{{ fatal }}</p>
+    <button class="nl-secondary" @click="reload">重新打开</button>
+  </div>
+  <p v-else-if="!ready" class="nl-start" role="status">正在打开本地手记…</p>
+  <div v-else class="nl-app" :data-page="view.page" :class="{ 'nl-scrolling': scrolling }">
+    <header class="nl-top">
+      <div class="nl-bar">
+        <button class="nl-logo" data-act="page:home" aria-label="年轮首页" @click="navigate('home')">
+          <span class="nl-mark"
+            ><b
+              ><b
+                ><b><b /></b></b></b></span
+          ><strong>年轮</strong>
+        </button>
+        <nav aria-label="主要页面">
+          <button
+            v-for="[key, icon, label] in nav"
+            :key="key"
+            :data-act="'page:' + key"
+            :class="{ sel: key === view.page }"
+            :aria-current="view.page === key ? 'page' : undefined"
+            @click="navigate(key)"
+          >
+            <Icon :name="icon" /><span>{{ label }}</span>
+          </button>
+        </nav>
+        <div class="nl-top-actions">
+          <button v-if="!sim && !native" class="nl-sim" data-act="sim" @click="simulate">
+            <Icon name="smartphone" />手机预览
+          </button>
+          <button class="nl-pri nl-head-add" data-act="quick" @click="add">
+            <Icon name="plus" />记一笔
+          </button>
+          <button
+            class="nl-cog"
+            data-act="page:settings"
+            aria-label="设置"
+            @click="navigate('settings')"
+          >
+            <Icon name="settings" />
+          </button>
+        </div>
+      </div>
+      <button
+        v-if="view.page === 'home'"
+        class="nl-fab"
+        data-act="quick"
+        aria-label="记一笔"
+        @click="add"
+      >
+        <Icon name="plus" />
+      </button>
+      <button v-if="sim" class="nl-sim-back" data-act="sim" @click="simulate">
+        <Icon name="monitor" />返回桌面布局
+      </button>
+    </header>
+    <aside v-if="demo" class="nl-demo">
+      <span>示例手记 · 仅供试记</span
+      ><button class="nl-link" @click="switchDemo(false)">
+        返回我的手记<Icon name="arrow-right" />
+      </button>
+    </aside>
+    <main class="nl-main">
+      <Failure v-if="!modal && !confirmBox" />
+      <Home v-if="view.page === 'home'" />
+      <Activities v-else-if="view.page === 'activities'" />
+      <Ring v-else-if="view.page === 'ring'" />
+      <Settings v-else />
+    </main>
+    <div class="nl-note" :class="{ up: toast }" role="status" aria-live="polite">
+      <template v-if="toast"
+        ><Icon name="circle-check" /><span>{{ toast.message }}</span
+        ><button v-if="toast.undo" data-act="undo" @click="toast.undo">撤销</button></template
+      >
+    </div>
+    <template v-if="modal">
+      <Picker v-if="modal.type === 'pick'" :date="modal.date" :cat="modal.cat" />
+      <EntryDialog v-else-if="modal.type === 'entry'" :a="modal.a" :date="modal.date" :old="modal.old" />
+      <ActivityDialog
+        v-else-if="modal.type === 'activity'"
+        :a="modal.a"
+        :cat="modal.cat"
+        :then="modal.then"
+        :date="modal.date"
+      />
+      <CategoryDialog v-else-if="modal.type === 'category'" :cat="modal.cat" />
+      <ImportDialog v-else-if="modal.type === 'import'" :preview="modal.preview" />
+      <Details
+        v-else-if="modal.type === 'detail' || modal.type === 'fix'"
+        :key="modal.type + snapshot!.head.revision"
+        :id="modal.a"
+        :fix="modal.type === 'fix'"
+      />
+      <MonthDialog
+        v-else-if="modal.type === 'history'"
+        :key="modal.old?.id"
+        :id="modal.a"
+        :old="modal.old"
+      />
+    </template>
+    <Sheet
+      v-if="confirmBox"
+      confirmation
+      class="ask"
+      :title="confirmBox.title"
+      @submit="confirmBox.task"
+    >
+      <p class="nl-confirm-copy">{{ confirmBox.message }}</p>
+      <div class="nl-formrow">
+        <button class="nl-secondary" type="button" @click="close">取消</button
+        ><button class="nl-pri" type="submit" :disabled="busy">{{ confirmBox.button }}</button>
+      </div>
+    </Sheet>
+  </div>
+</template>

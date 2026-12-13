@@ -10,7 +10,7 @@ if (Test-Path "$LocalTools\sdk\cmdline-tools\latest") {
     $env:Path = "$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"
 }
 $env:GRADLE_USER_HOME = "$LocalTools\gradle"
-$env:ANDROID_USER_HOME = "$LocalTools\android-user"
+$env:ANDROID_USER_HOME = "$LocalTools\.android"
 $env:ANDROID_SDK_HOME = "$LocalTools"
 $env:CAP_TELEMETRY_DISABLED = '1'
 if (Test-Path "$LocalTools\jdk21\bin\jlink.exe") { $env:JAVA_HOME = "$LocalTools\jdk21" }
