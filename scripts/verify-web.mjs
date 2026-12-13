@@ -62,6 +62,7 @@ for (const url of refs)
   )
 if (!native) {
   const manifest = JSON.parse(read('manifest.webmanifest'))
+  assert.equal(manifest.id, base, 'Installation id must match the deployed path')
   assert.equal(manifest.start_url, './')
   assert.equal(manifest.scope, './')
   assert(manifest.icons.every((icon) => files.includes(icon.src)))

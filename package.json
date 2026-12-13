@@ -26,6 +26,7 @@
     "test:avd:display": "node tests/android/display.mjs",
     "test:avd:sync": "node tests/android/no-play.mjs && node tests/android/cloud.mjs",
     "test:install": "node tests/install.mjs",
+    "test:restart": "node tests/restart.mjs",
     "test:upgrade": "node tests/upgrade.mjs",
     "preview": "vite preview",
     "test": "vitest run --dir tests/unit",

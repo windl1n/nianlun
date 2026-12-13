@@ -35,6 +35,7 @@ try {
   const devtools = await browser.newCDPSession(p)
   const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors')
   assert.deepEqual(installabilityErrors, [])
+  assert.equal((await devtools.send('Page.getAppId')).appId, new URL('/nianlun/', p.url()).href)
   await p.locator('[data-act="page:settings"]:visible').click()
   await p.waitForFunction(() => window.installOffered, undefined, { timeout: 12000 })
   await p.getByRole('button', { name: '安装应用' }).waitFor()

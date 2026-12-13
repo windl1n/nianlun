@@ -26,7 +26,9 @@ export function pwa(base: string): Plugin {
     writeBundle(options) {
       const dir = options.dir!
       const manifest = {
-        id: './',
+        // An id is resolved relative to the origin of start_url, unlike scope.
+        // Include the repository path so sibling Pages sites have distinct ids.
+        id: base,
         scope: './',
         name: '年轮 · 时间手记',
         short_name: '年轮',

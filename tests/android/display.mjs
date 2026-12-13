@@ -23,6 +23,9 @@ const getLayout = async (p) =>
       .map((e) => [e.className, e.clientWidth, e.scrollWidth]),
   }))
 try {
+  // Finish the test activity before changing System UI. Otherwise AOSP can
+  // recreate it concurrently with am start -W and lose the launch waiter.
+  shell('am', 'force-stop', appId)
   shell('cmd', 'uimode', 'night', 'yes')
   shell('wm', 'user-rotation', 'lock', '0')
   shell('settings', 'put', 'system', 'font_scale', '1.3')

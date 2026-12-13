@@ -43,6 +43,7 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
           const cdp = await context.newCDPSession(p)
           const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
           expect(installabilityErrors.filter((err) => err.errorId !== 'in-incognito')).toEqual([])
+          expect((await cdp.send('Page.getAppId')).appId).toBe(url)
           await cdp.detach()
         }
         const report = await p.evaluate(async () => {
@@ -68,7 +69,7 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
         expect(report.manifest).toMatchObject({
           name: '年轮 · 时间手记',
           display: 'standalone',
-          id: './',
+          id: base,
           scope: './',
           start_url: './',
         })
@@ -115,8 +116,17 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
           worker,
           revised.replace(/INTEGRITY=\[.*\]/, 'INTEGRITY=' + JSON.stringify(hashes)),
         )
-        await p.getByRole('button', { name: '检查更新' }).click()
-        await p.getByRole('button', { name: '立即更新' }).click()
+        // The draft tab can start its own update check on navigation. In
+        // Firefox the waiting worker may replace the button mid-click.
+        const update = p.getByRole('button', { name: '立即更新' })
+        if (!(await update.isVisible())) {
+          try {
+            await p.getByRole('button', { name: '检查更新' }).click({ timeout: 2500 })
+          } catch (error) {
+            if (!(await update.isVisible())) throw error
+          }
+        }
+        await update.click()
         await expect(p.locator('meta[name=site-update]')).toHaveAttribute('content', 'ok')
         await expect(p.getByText('离线资源已就绪')).toBeVisible()
         expect(await p.evaluate(() => caches.keys())).toEqual(
