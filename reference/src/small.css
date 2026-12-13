@@ -1,0 +1,187 @@
+@container (max-width:1100px){
+ #treediary .nl-app{--pad:21px;--gutter:18px;--row-h:48px}
+ #treediary .nl-bar,#treediary .nl-main{width:calc(100% - 48px)}
+ #treediary .nl-main{padding-block:22px 38px}
+ #treediary .nl-table-row{gap:5px;grid-template-columns:minmax(115px,2.25fr) repeat(7,minmax(0,1fr)) 42px}
+ #treediary .nl-home{grid-template-columns:minmax(0,1.98fr) minmax(282px,1fr)}
+ #treediary .nl-forest-graph{width:min(88%,282px)}
+ #treediary .nl-ring-log .nl-weight{display:none}
+ #treediary .nl-entry-info{gap:10px}
+ #treediary .nl-entry-info b{font-size:14px}
+ #treediary .nl-progress-name{gap:7px}
+ #treediary .nl-progress-name>span:last-child{font-size:12px}
+ #treediary .nl-legend{gap:9px}
+ #treediary .nl-ring-log .nl-entry-info{gap:2px}
+ #treediary .nl-ring-log .nl-end{gap:0}
+ #treediary .nl-ring-grid{grid-template-columns:minmax(0,1.42fr) minmax(300px,1fr)}
+ #treediary .nl-caption{margin-bottom:14px}
+ #treediary .nl-core strong{font-size:28px}
+}
+@container (max-width:920px){
+ #treediary .nl-app{--pad:17px;--gutter:14px}
+ #treediary nav{gap:14px}
+ #treediary .nl-bar,#treediary .nl-main{width:calc(100% - 36px)}
+ #treediary .nl-bar{height:68px}
+ #treediary .nl-table-row{gap:4px;grid-template-columns:minmax(105px,2.4fr) repeat(7,minmax(0,1fr)) 33px}
+ #treediary .nl-activity-name{gap:6px;font-size:13px}
+ #treediary .nl-chip.sm{width:27px;height:27px;border-radius:8px}
+ #treediary .nl-progress-name b{font-size:13px}
+ #treediary .nl-sub .nl-activity-name{padding-left:6px}
+ #treediary .nl-ring-title h1{font-size:24px}
+ #treediary .nl-core strong{font-size:24px}
+ #treediary .nl-core small,#treediary .nl-core span{font-size:12px}
+}
+@container (max-width:824px){
+ #treediary .nl-home{grid-template-columns:minmax(0,1fr);gap:15px}
+ #treediary .nl-app{--pad:22px;--gutter:16px}
+ #treediary .nl-bar,#treediary .nl-main{max-width:720px}
+ #treediary .nl-forest{min-height:0;flex-direction:row;align-items:center;justify-content:space-between;padding:0 22px;height:78px}
+ #treediary .nl-forest canvas{opacity:.68}
+ #treediary .nl-forest-n,#treediary .nl-forest-title>span:first-child{display:none}
+ #treediary .nl-forest-title{order:3}
+ #treediary .nl-mobile-sum{display:flex;align-items:center;gap:14px;margin-right:auto;margin-left:14px;font-size:14px}
+ #treediary .nl-mobile-sum b{font:550 23px var(--numbers)}
+ #treediary .nl-mobile-sum b small{font:400 13px var(--ui);margin:0 4px}
+ #treediary .nl-forest-graph{position:static;width:60px;transform:none}
+ #treediary .nl-progress{display:none}
+ #treediary nav{gap:8px}
+ #treediary nav button{min-width:52px;gap:6px;padding-inline:6px;font-size:14px}
+ #treediary .nl-activity-name{gap:9px;font-size:14px}
+ #treediary .nl-table-row{grid-template-columns:minmax(115px,2.45fr) repeat(7,minmax(0,1fr)) 44px;gap:6px}
+ #treediary .nl-ring-grid{grid-template-columns:minmax(0,1fr)}
+ #treediary .nl-core strong{font-size:31px}
+ #treediary .nl-wheel-figure{max-width:448px}
+ #treediary .nl-ring-right{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+ #treediary .nl-ring-tools .nl-seg button{font-size:13px;padding-inline:10px}
+ #treediary .nl-logo{gap:6px}
+ #treediary .nl-logo strong{font-size:24px}
+ #treediary .nl-mark{transform:rotate(-22deg) scale(.87)}
+}
+@container (max-width:640px){
+ #treediary .nl-app{--radius:16px;--pad:16px;--row-h:44px;--gutter:13px;font-size:14px}
+ #treediary .nl-bar,#treediary .nl-main{width:calc(100% - 24px)}
+ #treediary .nl-bar{height:65px;padding:0 5px}
+ #treediary .nl-main{padding:14px 0 calc(90px + env(safe-area-inset-bottom))}
+ #treediary .nl-head-add{height:37px;font-size:14px;gap:5px;padding:0 15px;border-radius:11px}
+ #treediary nav{position:fixed;bottom:0;height:calc(65px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);left:0;right:0;z-index:19;justify-content:space-evenly;background:var(--paper);border-top:1px solid var(--line);gap:0}
+ #treediary nav button{min-width:0;flex:1;flex-direction:column;font-size:12px;gap:3px}
+ #treediary nav button.sel:after{height:3px;top:0;width:28px;left:50%;transform:translateX(-50%);border-radius:0 0 3px 3px}
+ #treediary nav svg:not(#nl-stats-graph){width:21px;height:21px}
+ #treediary .nl-home{gap:12px}
+ #treediary .nl-week{padding:14px 12px 10px}
+ #treediary .nl-matrix-head{margin-bottom:12px;padding:0 2px}
+ #treediary .nl-matrix-head h1,#treediary .nl-period b{font-size:18px}
+ #treediary h1{font-size:22px}
+ #treediary h2{font-size:16px}
+ #treediary .nl-arrows{gap:1px}
+ #treediary .nl-week-now{font-size:12px;padding:0 10px;height:30px}
+ #treediary .nl-table-row{gap:3px;grid-template-columns:minmax(90px,2.45fr) repeat(7,minmax(0,1fr))}
+ #treediary .nl-table-row .nl-sum{display:none}
+ #treediary .nl-table-row.head{min-height:43px;margin-bottom:3px;padding-bottom:6px}
+ #treediary .nl-date b{font-size:13px;width:24px;height:24px;line-height:24px}
+ #treediary .nl-date small,#treediary .nl-by{font-size:12px}
+ #treediary .nl-activity-name{font-size:12px;gap:5px}
+ #treediary .nl-activity-name>span:last-child{white-space:normal;line-height:1.32;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ #treediary .nl-chip.sm{width:22px;height:22px;border-radius:6px}
+ #treediary .nl-chip.sm svg:not(#nl-stats-graph){width:15px;height:15px}
+ #treediary .nl-cell,#treediary .foot .nl-tot{font-size:13px}
+ #treediary .nl-cell span{border-radius:7px;height:33px}
+ #treediary .nl-table-row.foot{padding-top:3px;min-height:37px;margin-top:4px}
+ #treediary .foot>div{font-size:12px;gap:5px}
+ #treediary .foot>div span{font-size:11px}
+ #treediary .nl-forest{height:65px;padding:0 16px}
+ #treediary .nl-forest-graph{width:51px}
+ #treediary .nl-forest-link{font-size:12px}
+ #treediary .nl-mobile-sum{gap:8px;margin-left:10px;font-size:13px}
+ #treediary .nl-mobile-sum b{font-size:20px}
+ #treediary .nl-mobile-sum b small{font-size:12px;margin:0 2px}
+ #treediary .nl-stream,#treediary .nl-ring-log,#treediary .nl-breakdown{padding-block:14px}
+ #treediary .nl-entry{min-height:62px;padding:10px 0;gap:10px}
+ #treediary .nl-entry-info{flex-direction:column;align-items:start;gap:2px}
+ #treediary .nl-chip{width:35px;height:35px;border-radius:11px}
+ #treediary .nl-chip svg:not(#nl-stats-graph){width:19px;height:19px}
+ #treediary .nl-remark,#treediary .nl-day-head,#treediary .nl-day-sum,#treediary .nl-quiet{font-size:12px}
+ #treediary .nl-day-head{margin-top:15px}
+ #treediary .nl-end{gap:5px}
+ #treediary .nl-end b,#treediary .nl-day-sum b,#treediary .nl-act-amt{font-size:16px}
+ #treediary .nl-act-amt small,#treediary .nl-day-sum small,#treediary .nl-end small{font-size:12px}
+ #treediary .nl-title{margin-bottom:14px;padding-inline:2px}
+ #treediary .nl-act-row{gap:10px}
+ #treediary .nl-act-body{min-height:70px;gap:9px}
+ #treediary .nl-secondary{padding:0 12px;height:39px;font-size:13px}
+ #treediary .nl-seg{padding:3px;gap:1px}
+ #treediary .nl-seg button{font-size:13px;min-height:32px;padding:5px 11px}
+ #treediary .nl-ring-tools{gap:9px;margin-bottom:12px}
+ #treediary .nl-ring-box{padding:14px}
+ #treediary .nl-ring-right{display:flex;align-items:stretch}
+ #treediary .nl-wheel-figure{width:96%;max-width:400px}
+ #treediary .nl-core{gap:3px}
+ #treediary .nl-core strong{font-size:clamp(19px,5.1cqw,26px)}
+ #treediary .nl-core small,#treediary .nl-core span,#treediary .nl-core strong small{font-size:11px}
+ #treediary .nl-core strong small{margin-inline:1px}
+ #treediary .nl-caption{font-size:12px;margin-top:5px}
+ #treediary .nl-legend{font-size:11px;gap:7px}
+ #treediary .nl-legend span{gap:3px}
+ #treediary .nl-legend i{width:9px;height:9px}
+ #treediary .nl-pill{font-size:13px;padding:7px 14px}
+ #treediary .nl-filters{gap:6px}
+ #treediary .nl-dialog{width:100%;max-width:none;border-radius:24px 24px 0 0;margin:auto 0 0;padding:23px 21px calc(25px + env(safe-area-inset-bottom));max-height:93dvh}
+ #treediary .nl-dialog::before{content:"";background:var(--line);border-radius:10px;width:36px;height:4px;display:block;margin:-10px auto 17px}
+ #treediary .nl-note{bottom:calc(76px + env(safe-area-inset-bottom))}
+ #treediary .nl-note-field input,#treediary .nl-field input{font-size:16px}
+ #treediary[data-env=inline] .nl-main{padding-bottom:15px}
+ #treediary[data-env=inline] .nl-bar{height:112px;display:grid;grid-template-columns:1fr auto;gap:0;grid-template-rows:60px 52px}
+ #treediary[data-env=inline] .nl-logo{justify-self:start}
+ #treediary[data-env=inline] nav{position:static;grid-area:2/1/3/3;height:52px;padding:0}
+ #treediary[data-env=inline] nav button.sel:after{top:auto;bottom:0}
+ #treediary[data-env=inline] .nl-dialog{margin:10px auto auto;border-radius:20px;max-width:calc(100% - 12px)}
+}
+@container (max-width:369px){
+ #treediary .nl-app{--pad:12px}
+ #treediary .nl-bar,#treediary .nl-main{width:calc(100% - 16px)}
+ #treediary .nl-table-row{grid-template-columns:72px repeat(7,minmax(0,1fr));gap:2px}
+ #treediary .nl-cell,#treediary .foot .nl-tot{font-size:12px}
+ #treediary .nl-activity-name{font-size:11.5px}
+ #treediary .nl-activity-name .nl-chip{display:none}
+ #treediary .nl-week{padding-inline:10px}
+ #treediary .nl-forest{padding-inline:10px}
+ #treediary .nl-mobile-sum{margin-left:6px;gap:5px}
+ #treediary .nl-mobile-sum b{font-size:17px}
+ #treediary .nl-seg button{font-size:12px;padding-inline:9px}
+ #treediary .nl-dialog{padding-inline:16px}
+ #treediary .nl-end .nl-weight{display:none}
+ #treediary .nl-core strong{font-size:16px}
+ #treediary .nl-ring-log h2{gap:4px}
+ #treediary .nl-bar-sub>.nl-quiet{display:none}
+ #treediary .nl-legend{gap:5px}
+}
+#treediary[data-env=inline] .nl-note{position:absolute;top:62px;bottom:auto}
+#treediary[data-env=inline] .nl-dialog{max-height:calc(100% - 20px)}
+#treediary[data-env=inline] i[data-lucide]{display:inline-grid;place-items:center;visibility:visible;opacity:1;line-height:1;font-style:normal;font-weight:500;font-size:16px}
+#treediary[data-env=inline] i[data-lucide]::before{content:attr(data-alt)}
+#treediary[data-env=inline] .nl-chip i[data-lucide]{font-size:13px}
+#treediary[data-env=inline] .nl-mini i[data-lucide]{font:400 21px/16px var(--numbers)}
+#treediary .nl-home:has(.nl-table-row.category) .nl-forest{max-height:550px}
+#treediary .nl-pill,#treediary .nl-choices label{overflow-wrap:anywhere}
+#treediary .nl-home:has(.nl-table-row.category){align-content:start}
+#treediary .nl-forest{max-height:550px}
+#treediary .nl-activity-name,#treediary .nl-stream,#treediary .nl-progress{min-width:0}
+#treediary .nl-week:has(.nl-empty){min-height:0}
+#treediary .nl-icon-pick input:focus-visible{opacity:1}
+#treediary .nl-sim,#treediary .nl-sim-back{font-size:13px;color:var(--sub);padding:9px 11px;margin-right:12px;border-radius:10px}
+#treediary .nl-sim svg:not(#nl-stats-graph){width:16px;height:16px}
+#treediary .nl-sim:hover,#treediary .nl-sim-back:hover{background:var(--highlight);color:var(--forest)}
+#treediary[data-sim]{width:min(100%,390px);margin:auto;box-shadow:0 0 52px #172b2112}
+#treediary[data-sim] nav,#treediary[data-sim] .nl-dialog{width:min(100%,390px);margin-inline:auto;left:0;right:0}
+#treediary[data-sim] .nl-sim-back{position:fixed;right:calc(50% + 217px);top:18px;background:var(--paper);border:1px solid var(--line);z-index:20;padding:12px 20px}
+body:has(#treediary[data-sim]){background:light-dark(#e6ebe5,#0a1411)}
+@container(max-width:920px){#treediary .nl-sim{display:none}}
+@container(min-width:1000px){
+ #treediary .nl-bar{display:grid;grid-template-columns:1fr auto 1fr}
+ #treediary .nl-logo{justify-self:start}
+ #treediary .nl-top-actions{justify-self:end}
+}
+@media(max-width:790px){
+ #treediary[data-sim] .nl-sim-back{position:static;margin:0;padding:8px;width:100%;border-radius:0;border:0;border-top:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){#treediary *{transition:none!important}}

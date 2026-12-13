@@ -1,0 +1,56 @@
+# Local dependencies and build outputs
+node_modules/
+dist/
+coverage/
+.vite/
+.gradle/
+**/build/
+android/local.properties
+android/.idea/
+.android/
+*.apk
+*.aab
+*.apks
+*.ipa
+*.log
+*.tmp
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Local tests and preview builds
+test-results/
+playwright-report/
+reference/preview.html
+
+# Device configuration, credentials and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pem
+*.p12
+*.pfx
+*.key
+*.mobileprovision
+key.properties
+keystore.properties
+credentials*.json
+client_secret*.json
+token.json
+tokens.json
+google-services.json
+GoogleService-Info.plist
+.secrets/
+私钥/
+
+# Personal records, exports and databases
+年轮备份*.json
+*.db
+*.db-*
+*.sqlite*
+*.backup
+backups/
+exports/
+private-data/

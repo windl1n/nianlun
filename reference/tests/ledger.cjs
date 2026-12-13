@@ -1,0 +1,68 @@
+const fixture=require('./context.cjs');
+const {chromium}=require('playwright'),path=require('node:path'),{pathToFileURL}=require('url'),assert=require('node:assert/strict'),fs=require('fs');
+(async()=>{
+const browser=await chromium.launch({executablePath:fixture.executablePath,headless:true,args:['--disable-gpu']});
+try{
+const errors=[];
+const page=async(width,height,isMobile=false,scheme='light')=>{
+ const p=await browser.newPage({viewport:{width,height},timezoneId:'Asia/Shanghai',locale:'zh-CN',colorScheme:scheme,hasTouch:isMobile,isMobile});
+ p.setDefaultTimeout(3000);p.on('pageerror',e=>{console.error('page error',e);errors.push(e.message)});p.on('console',m=>{if(m.text().includes('Icon unavailable'))errors.push(m.text())});
+ await p.route('http**/*',r=>{errors.push('network attempted: '+r.request().url());return r.abort()});
+ await fixture.setTestDate(p);await p.goto(pathToFileURL(fixture.snapshot).href,{waitUntil:'domcontentloaded'});
+ return p;
+};
+const p=await page(1280,850);
+const loc=s=>p.locator(s),pick=k=>loc('[data-act="'+k+'"]').first(),tap=async k=>pick(k).click(),txt=s=>loc(s).first().innerText(),db=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('nianlun:demo-v1'))?.db);
+const snapshot=async(name,pg=p)=>{await pg.waitForTimeout(160);await pg.screenshot({path:path.join(fixture.shots,name+'.png')})};
+const openPractice=async()=>{await loc('.nl-cell.chosen').first().click();await p.waitForTimeout(100)};
+await snapshot('new-home');await tap('sim');await snapshot('simulate');await openPractice();await snapshot('simulate-entry');await tap('close');await tap('sim');
+const saveRow=()=>loc('#nl-save-entry').click(), submit=()=>loc('dialog button[type=submit]').click();
+const value=async()=>Number(await txt('.nl-cell.chosen'));
+let init=await value();
+assert.equal(init,20);await openPractice();await saveRow();assert.equal(await value(),40);
+assert.equal(await txt('.nl-day-sum b'),'12时10分');await tap('undo');assert.equal(await value(),20);
+await openPractice();await loc('[data-wheel=min] [aria-label="30分钟"]').click();await loc('[data-wheel=eff] [data-index="11"]').click();await p.waitForTimeout(120);assert.equal(await txt('#nl-save-entry'),'记录 30 分钟');await loc('input[name=note]').fill('测试笔记');await saveRow();
+assert.equal((await db()).entries[0].eff,1.1);assert.equal(await value(),50);await p.reload();assert.equal(await value(),50);
+await openPractice();assert.equal(await txt('[data-wheel="min"] .sel'),'30');assert.equal(await txt('[data-wheel="eff"] .sel'),'1.0');await tap('close');
+await loc('.nl-entry').first().click();await loc('[data-wheel=min] [aria-label="20分钟"]').click();await saveRow();assert.equal(await value(),40);
+await loc('.nl-entry').first().click();await loc('dialog [data-act^=remove]').click();await submit();assert.equal(await value(),20);
+await tap('undo');assert.equal(await value(),40);
+await tap('week:-1');await tap('week:0');assert.equal(await value(),40);
+await tap('grouping');await tap('group:0');assert.equal((await db()).prefs.closed[0],'音乐');await tap('grouping');console.log('OK record, edit, undo, ordering, grouping, persistence');
+await tap('page:ring');assert.equal(await loc('path[data-date]').count(),12);assert.equal(await loc('.nl-fraction').getAttribute('data-capacity'),'525600');
+await tap('mode:years');assert.equal(await loc('path[data-date]').count(),72);await tap('mode:year');
+const original=await txt('.nl-core strong');
+await tap('weight:e');assert.notEqual(await txt('.nl-core strong'),original);await tap('weight:t');await tap('mode:month');
+assert.equal(await txt('.nl-core strong'),'21时10分');let part=loc('[data-date="2026-12-10"]');
+await part.evaluate(node=>node.dispatchEvent(new MouseEvent('click',{bubbles:true})));assert.match(await txt('.nl-brief'),/12月10日/);await tap('period:0');
+await tap('mode:stack');assert.equal(await loc('path[data-date]').count(),365);
+await tap('query:fun');assert.equal(await loc('[data-act="weight:e"]').count(),0);
+await tap('query:all');await tap('new-combo');await snapshot('filters');await loc('input[name=cat]').first().check();await loc('input[name=act][value=t]').check();await loc('dialog input[name=name]').fill('钢琴与动画');await submit();
+assert.equal((await db()).combos[1].name,'钢琴与动画');assert.equal(await loc('.nl-part').count(),2);await loc('.nl-combo.on .nl-query-more').click();await loc('dialog [data-act^=delset]').click();await submit();assert.equal((await db()).combos.length,1);
+console.log('OK all three date views including leap year, record total, weight, filter save and delete');
+await tap('page:activities');await snapshot('acts');await tap('detail:b');await tap('fixpos:b');await loc('input[name=pos]').fill('133');let count=(await db()).entries.length;await submit();assert.equal((await db()).entries.length,count);assert.match(await txt('.nl-detail-prog b'),/133/);
+await tap('state:b:done');await tap('tab:done');await tap('detail:b');await tap('repeat:b');await submit();assert.equal((await db()).acts[1].round,2);assert.equal(await txt('.nl-detail-prog b'),'0 / 360 页');await tap('close');
+await tap('new');await loc('[name=name]').fill('练吉他');await tap('pick-category');await tap('set-cat:0');await submit();assert.equal((await db()).acts.length,8);await tap('page:home');await tap('grouping');await tap('group:0');await snapshot('grouped');await tap('grouping');
+await tap('page:settings');await loc('#base-unit').selectOption('5');await snapshot('settings');
+const dl=p.waitForEvent('download');await tap('download');const f=await dl;const file=await f.path();const data=JSON.parse(fs.readFileSync(file));assert.equal(data.data.step,5);await tap('clean');await submit();assert.equal((await db()).acts.length,0);
+await tap('page:settings');await loc('#nl-upload').setInputFiles(file);await submit();assert.equal((await db()).acts.length,8);await tap('page:home');assert.equal(await value(),40);
+console.log('OK progress-only, complete, repeat, add activity, base step, backup import/export');
+const beforeHistory=await txt('.nl-forest-n strong'),weekTotal=await txt('.foot .nl-sum');
+await tap('detail:p');await tap('history:p');await loc('input[name=minutes]').fill('90');await submit();assert.equal(await txt('.foot .nl-sum'),weekTotal);assert.notEqual(await txt('.nl-forest-n strong'),beforeHistory);
+await loc('.nl-forest').click();assert.equal(await loc('[data-date="2026-12-12"]').getAttribute('data-min'),'170');assert.equal(await txt('.nl-core strong'),'22时40分');await tap('page:home');await tap('detail:p');await tap('history:p');await loc('.nl-past-line').first().click();await loc('[data-act^=remove]').click();await submit();assert.equal(await txt('.nl-forest-n strong'),beforeHistory);
+console.log('OK month-only history and daily exclusion');
+const ph=await page(390,844,true);
+await ph.locator('.nl-cell.chosen').first().tap();await ph.locator('#nl-save-entry').tap();assert.equal(await ph.locator('.nl-cell.chosen').first().innerText(),'40');
+await ph.locator('.nl-cell.chosen').first().tap();const box=await ph.locator('[data-wheel=min] .nl-scroll').boundingBox();
+const cdp=await ph.context().newCDPSession(ph);
+const swipe=async(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:box.x+box.width/2,y:box.y+y}]});
+await swipe('touchStart',117);for(let j=1;j<=8;j++){await swipe('touchMove',117-8*j);await ph.waitForTimeout(30)}await swipe('touchEnd');await ph.waitForTimeout(600);
+console.log('value after touch swipe',await ph.locator('#nl-save-entry').innerText());assert.notEqual(await ph.locator('#nl-save-entry').innerText(),'记录 20 分钟');await ph.locator('[data-act=close]').tap();
+await ph.locator('[data-act="page:ring"]').tap();await ph.locator('.nl-ring-title [data-act="mode:month"]').tap();
+await ph.locator('path[data-date="2026-12-06"]').tap();console.log('touch selected',await ph.locator('.nl-brief').innerText());
+await snapshot('touch',ph);await ph.locator('[data-act=filter]').tap();await snapshot('touch-filter',ph);
+await ph.close();
+const d=await page(1140,850,false,'dark');await snapshot('dark',d);await d.close();
+assert.deepEqual(errors,[]);console.log('All checks passed');
+} finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

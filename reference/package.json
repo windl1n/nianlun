@@ -1,0 +1,15 @@
+{
+  "name": "nianlun-prototype-baseline",
+  "version": "0.6.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "check": "node build.cjs --check",
+    "test": "node tests/ledger.cjs && node tests/navigation.cjs && node tests/radial.cjs && node tests/filters.cjs && node tests/preferences.cjs && node tests/history.cjs && node tests/widths.cjs && node tests/large-list.cjs",
+    "reproduce": "node tests/known-issues.cjs"
+  },
+  "devDependencies": {
+    "lucide": "1.8.0",
+    "playwright": "1.62.1"
+  }
+}
