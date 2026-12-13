@@ -1,4 +1,6 @@
 import { createServer } from 'node:http'
+import { randomInt } from 'node:crypto'
+import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,6 +14,24 @@ const mime = {
   '.txt': 'text/plain',
   '.webmanifest': 'application/manifest+json',
 }
+// On Windows the OS can assign port 6666 to listen(0). Browsers block
+// navigation to certain service ports. Bind within the dynamic range,
+// retry only address conflicts, and never expose fixtures off loopback.
+/** @param {import('node:http').Server} server */
+export async function listenLocal(server) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const port = randomInt(49152, 65536)
+      const ready = once(server, 'listening')
+      server.listen(port, '127.0.0.1')
+      await ready
+      return 'http://127.0.0.1:' + port
+    } catch (e) {
+      if (attempt >= 16 || !['EADDRINUSE', 'EACCES'].includes(e.code)) throw e
+    }
+  }
+}
+
 export function staticSite(folder = 'dist', base = '/nianlun/', localOnly = false) {
   return createServer(async (req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname

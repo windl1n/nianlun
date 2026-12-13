@@ -1,11 +1,10 @@
 import { test, expect, nav, createPiano, record, sum, dialog, act } from './fixtures'
-import { staticSite } from './serve.mjs'
+import { listenLocal, staticSite } from './serve.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import type { AddressInfo } from 'node:net'
 
 for (const base of ['/nianlun/', '/journal-test.v1/']) {
   test(
@@ -21,8 +20,8 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
           { env: { ...process.env, NIANLUN_BASE: base } },
         )
       const server = staticSite(root, base)
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-      const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + base
+      const urlBase = await listenLocal(server)
+      const url = urlBase + base
       try {
         const requests: string[] = []
         context.on('request', (r) => {
@@ -197,9 +196,9 @@ test('更新混入损坏资源时保留上一个可用离线版本', async ({ pa
   const root = info.outputPath('mixed')
   await cp('dist', root, { recursive: true })
   const server = staticSite(root)
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const urlBase = await listenLocal(server)
   try {
-    const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/nianlun/'
+    const url = urlBase + '/nianlun/'
     await p.goto(url)
     await p.waitForFunction(() => !!navigator.serviceWorker.controller)
     await createPiano(p)

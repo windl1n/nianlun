@@ -2,10 +2,9 @@ import { test, expect, nav, act, dialog, submit, restoreJSON, record, file, sum,
 import { GoogleMock } from './mockGoogle'
 import { entry, fixture } from '../fixtures'
 import { exportFile } from '../../src/domain/backup'
-import { staticSite } from './serve.mjs'
+import { listenLocal, staticSite } from './serve.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 
 test.describe.configure({ mode: 'default', timeout: 55000 })
@@ -26,8 +25,8 @@ test.beforeAll(async ({}, info) => {
     },
   )
   site = staticSite(root, '/nianlun/', true)
-  await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
-  url = 'http://127.0.0.1:' + (site.address() as AddressInfo).port + '/nianlun/'
+  const urlBase = await listenLocal(site)
+  url = urlBase + '/nianlun/'
 })
 test.afterAll(() => {
   site?.closeAllConnections()

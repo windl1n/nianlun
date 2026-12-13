@@ -4,11 +4,35 @@ export { expect }
 const avd = process.env.NIANLUN_TEST_AVD === '1'
 const runner = avd
   ? base.extend({
-      page: async ({}, use) => {
-        const { appId, webView, cold } = await import('../android/device.mjs')
+      page: async ({}, use, info) => {
+        const { appId, webView, cold, shot, out } = await import('../android/device.mjs')
         expect(appId).toBe('app.nianlun.trial.uitest')
         cold()
-        await webView(use)
+        await webView(async (p: Page) => {
+          await use(p)
+          // Playwright's default screenshot fixture does not own this WebView.
+          // Capture only the disposable UI app, before disconnecting DevTools.
+          if (info.status === info.expectedStatus) return
+          const name = 'ui-failure-' + Date.now()
+          shot(name)
+          await info.attach('Android screen', { path: out + name + '.png', contentType: 'image/png' })
+          const state = await p
+            .evaluate(() => ({
+              page: document.querySelector('.nl-app')?.getAttribute('data-page'),
+              dialog: document.querySelector('dialog[open] .nl-modal-title')?.textContent,
+              alert: document.querySelector('[role=alert]')?.textContent,
+              save: document.querySelector('dialog[open] [type=submit]')?.textContent,
+              focus: document.activeElement?.tagName,
+              size: [innerWidth, innerHeight],
+              time: new Date().toString(),
+            }))
+            .catch(() => null)
+          if (state)
+            await info.attach('WebView state', {
+              body: JSON.stringify(state),
+              contentType: 'application/json',
+            })
+        })
       },
     })
   : base

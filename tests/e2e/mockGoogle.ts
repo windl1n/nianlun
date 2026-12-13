@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { listenLocal } from './serve.mjs'
 import { expect } from '@playwright/test'
 const driveScope = 'https://www.googleapis.com/auth/drive.appdata'
 
@@ -117,12 +117,8 @@ export class GoogleMock {
         res.destroy()
       }
     })
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', resolve)
-    })
+    const host = await listenLocal(server)
     server.unref()
-    const host = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
     p.once('close', () => {
       server.close()
       server.closeAllConnections()

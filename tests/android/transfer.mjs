@@ -1,7 +1,7 @@
 import { expect, chromium } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { staticSite } from '../e2e/serve.mjs'
+import { listenLocal, staticSite } from '../e2e/serve.mjs'
 import { legacy } from '../legacy.mjs'
 import { webView, act, cold, shot, out, waitNode, tapNode, adb, shell, tree } from './device.mjs'
 import assert from 'node:assert/strict'
@@ -66,7 +66,7 @@ const fromWeb = out + 'browser.json'
 const backToWeb = out + 'returned.json'
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const server = staticSite()
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const urlBase = await listenLocal(server)
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined),
 })
@@ -91,7 +91,7 @@ try {
   const p = await browser.newPage({ locale: 'zh-CN', timezoneId: 'UTC' })
   const date = read(fromAndroid).find((r) => r.value?.kind === 'entry').value.date
   await p.clock.install({ time: new Date(date + 'T12:00:00Z') })
-  await p.goto('http://127.0.0.1:' + server.address().port + '/nianlun/')
+  await p.goto(urlBase + '/nianlun/')
   await expect(sum(p)).toHaveText('0')
   await act(p, 'page:settings').click()
   await p.locator('#nl-upload').setInputFiles(fromAndroid)

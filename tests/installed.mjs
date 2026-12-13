@@ -4,7 +4,7 @@ import { chromium, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { staticSite } from './e2e/serve.mjs'
+import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const mode = process.argv[2]
 assert.ok(mode === '--probe' || mode === '--install-test', 'Use --probe or opt in with --install-test')
@@ -90,11 +90,8 @@ async function write(p, note) {
 }
 
 try {
-  await new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  manifestId = 'http://127.0.0.1:' + server.address().port + '/nianlun/'
+  const urlBase = await listenLocal(server)
+  manifestId = urlBase + '/nianlun/'
   await open()
   const page = await context.newPage()
   await page.goto(manifestId)

@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { staticSite } from './e2e/serve.mjs'
+import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 // Long Windows profile paths can make CacheStorage.open fail. Leave the
@@ -14,10 +14,7 @@ mkdirSync(temp, { recursive: true })
 process.env.TMPDIR = process.env.TMP = process.env.TEMP = temp
 const executablePath = process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined)
 const server = staticSite()
-await new Promise((resolve, reject) => {
-  server.once('error', reject)
-  server.listen(0, '127.0.0.1', resolve)
-})
+const urlBase = await listenLocal(server)
 let browser
 try {
   browser = await chromium.launchPersistentContext('', {
@@ -30,7 +27,7 @@ try {
   await p.addInitScript(() =>
     window.addEventListener('beforeinstallprompt', (e) => (window.installOffered = e.isTrusted)),
   )
-  await p.goto('http://127.0.0.1:' + server.address().port + '/nianlun/')
+  await p.goto(urlBase + '/nianlun/')
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
   const devtools = await browser.newCDPSession(p)
   const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors')

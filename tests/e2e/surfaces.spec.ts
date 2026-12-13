@@ -145,6 +145,10 @@ for (const [width, height, color] of [
       await expect(p.locator('nav')).toBeInViewport({ ratio: 1 })
     }
     await demo(p)
+    if (process.env.NIANLUN_REVIEW) {
+      await p.clock.fastForward(3000)
+      await expect(p.locator('.nl-note.up')).toHaveCount(0)
+    }
     await overflow(p)
     await save('home')
     await p.locator('.nl-cell.chosen').first().click()

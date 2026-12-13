@@ -4,7 +4,7 @@ import { chromium, firefox, webkit, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { staticSite } from './e2e/serve.mjs'
+import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const engine = process.argv[2] || 'chromium'
 const launcher = { chromium, firefox, webkit }[engine]
@@ -77,11 +77,8 @@ async function launch(url, phase) {
   }
 }
 try {
-  await new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  const url = 'http://127.0.0.1:' + server.address().port + '/nianlun/'
+  const urlBase = await listenLocal(server)
+  const url = urlBase + '/nianlun/'
   await launch(url, 0)
   await stop()
   await launch(url, 1)

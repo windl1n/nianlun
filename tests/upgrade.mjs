@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { staticSite } from './e2e/serve.mjs'
+import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const previous = process.argv[2] || '.tools/previous03/dist'
 const current = 'dist'
@@ -16,10 +16,7 @@ for (const site of [previous, current])
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 let origin = staticSite(previous)
 const server = createServer((req, res) => origin.emit('request', req, res))
-await new Promise((resolve, reject) => {
-  server.once('error', reject)
-  server.listen(0, '127.0.0.1', resolve)
-})
+const urlBase = await listenLocal(server)
 let browser
 try {
   const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -28,7 +25,7 @@ try {
   })
   const context = await browser.newContext({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
   context.setDefaultTimeout(12000)
-  const url = 'http://127.0.0.1:' + server.address().port + '/nianlun/'
+  const url = urlBase + '/nianlun/'
   const p = await context.newPage()
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))

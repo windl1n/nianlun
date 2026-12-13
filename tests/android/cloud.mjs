@@ -2,7 +2,7 @@
 import { chromium, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { staticSite } from '../e2e/serve.mjs'
+import { listenLocal, staticSite } from '../e2e/serve.mjs'
 import { GoogleMock } from '../e2e/mockGoogle.ts'
 import { act, cold, webView, shot, shell, out } from './device.mjs'
 import assert from 'node:assert/strict'
@@ -19,7 +19,7 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--out
 const cloud = new GoogleMock()
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const server = staticSite(dir, '/nianlun/', true)
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const urlBase = await listenLocal(server)
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined),
 })
@@ -70,7 +70,7 @@ async function online() {
 }
 try {
   await cloud.intercept(web)
-  await web.goto('http://127.0.0.1:' + server.address().port + '/nianlun/')
+  await web.goto(urlBase + '/nianlun/')
   await total(web, 0)
   cold()
   await webView(async (android) => {
