@@ -2,6 +2,7 @@ import { expect, chromium } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { staticSite } from '../e2e/serve.mjs'
+import { legacy } from '../legacy.mjs'
 import { webView, act, cold, shot, out, waitNode, tapNode, adb, shell, tree } from './device.mjs'
 import assert from 'node:assert/strict'
 
@@ -72,8 +73,9 @@ const browser = await chromium.launch({
 try {
   cold()
   await webView(async (p) => {
-    if ((await sum(p).innerText()) === '50') {
-      await expect(p.locator('.nl-stream')).toContainText('网页追加')
+    const total = await sum(p).innerText()
+    if (total === '50' || (total === '0' && (await p.getByLabel('展开或收起音乐').count()))) {
+      if (total === '50') await expect(p.locator('.nl-stream')).toContainText('网页追加')
       await act(p, 'page:settings').click()
       await act(p, 'recovery').click()
       await confirm(p)
@@ -125,6 +127,48 @@ try {
     await act(p, 'page:home').click()
     await expect(sum(p)).toHaveText('40')
     console.log('Pre-import recovery restored 40 minutes')
+  })
+  const rich = out + 'browser-rich.json'
+  await p
+    .locator('#nl-upload')
+    .setInputFiles({
+      name: 'legacy.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(legacy())),
+    })
+  await confirm(p)
+  const [full] = await Promise.all([p.waitForEvent('download'), act(p, 'download').click()])
+  await full.saveAs(rich)
+  const expected = read(rich)
+  assert.ok(expected.some((r) => r.value?.kind === 'correction'))
+  assert.ok(expected.some((r) => r.value?.rounds?.length === 2))
+  assert.ok(expected.some((r) => r.value?.monthly))
+  assert.ok(expected.some((r) => r.value?.kind === 'combo'))
+  await webView(async (p) => {
+    await importAndroid(p, rich)
+    try {
+      await expect(act(p, 'pref-mode:month')).toHaveAttribute('aria-pressed', 'true')
+      await act(p, 'page:ring').click()
+      await expect(p.locator('.nl-fraction')).toBeVisible()
+      await act(p, 'page:activities').click()
+      await act(p, 'tab:all').click()
+      await act(p, 'detail:p').click()
+      await expect(p.locator('dialog .nl-detail-prog')).toContainText('5 / 12 课')
+      await expect(p.locator('dialog summary').last()).toContainText('8 / 12 课')
+      await act(p, 'close').click()
+      const rows = await exportAndroid(p, out + 'returned-rich.json')
+      assert.deepEqual(rows, expected)
+      console.log(
+        'Legacy rounds, positions, corrections, effectiveness, month, combo and preferences matched',
+      )
+    } finally {
+      if (await p.locator('dialog[open]').count()) await act(p, 'close').click()
+      await act(p, 'page:settings').click()
+      await act(p, 'recovery').click()
+      await confirm(p)
+      await act(p, 'page:home').click()
+      await expect(sum(p)).toHaveText('40')
+    }
   })
 } finally {
   await browser.close()

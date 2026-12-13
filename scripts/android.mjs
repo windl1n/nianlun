@@ -2,9 +2,17 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
+import assert from 'node:assert/strict'
 
 const windows = process.platform === 'win32'
-const tasks = [':app:assembleDebug', ':app:testDebugUnitTest', '--console', 'plain']
+const candidate = process.argv.includes('--candidate')
+const tasks = [
+  candidate ? ':app:assembleRelease' : ':app:assembleDebug',
+  ':app:testDebugUnitTest',
+  '--console',
+  'plain',
+]
+if (candidate) tasks.push(':app:lintDebug', ':app:lintRelease')
 const result = spawnSync(
   windows ? 'cmd.exe' : './gradlew',
   windows ? ['/d', '/s', '/c', 'gradlew.bat', ...tasks] : tasks,
@@ -15,11 +23,22 @@ const result = spawnSync(
   },
 )
 if (result.status !== 0) process.exit(result.status ?? 1)
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const { version, androidVersionCode } = JSON.parse(readFileSync('package.json', 'utf8'))
+assert.match(version, /^\d+\.\d+\.\d+$/)
+const type = candidate ? 'release' : 'debug'
+const suffix = candidate ? 'release-unsigned' : 'debug'
+const from = 'android/app/build/outputs/apk/' + type + '/'
+const meta = JSON.parse(readFileSync(from + 'output-metadata.json', 'utf8'))
+assert.equal(meta.applicationId, 'app.nianlun.trial')
+assert.equal(meta.elements.length, 1)
+const apk = meta.elements[0]
+assert.equal(apk.versionName, version)
+assert.equal(apk.versionCode, androidVersionCode)
+assert.equal(apk.outputFile, 'app-' + suffix + '.apk')
 const dir = 'artifacts/android'
 mkdirSync(dir, { recursive: true })
-const dest = dir + '/nianlun-' + version + '-debug.apk'
-copyFileSync('android/app/build/outputs/apk/debug/app-debug.apk', dest)
+const dest = dir + '/nianlun-' + version + '-' + suffix + '.apk'
+copyFileSync(from + apk.outputFile, dest)
 const sha = createHash('sha256').update(readFileSync(dest)).digest('hex')
 writeFileSync(dest + '.sha256', sha + '  ' + basename(dest) + '\n')
 console.log(dest, sha)
