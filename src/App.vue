@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { App as MobileApp } from '@capacitor/app'
+import { startDrive } from './ui/cloud'
 import { Icon } from './ui/icons'
 import {
   initialize,
@@ -65,6 +66,7 @@ function reload() {
 }
 onMounted(async () => {
   await initialize()
+  if (ready.value) startDrive()
   document.addEventListener('scroll', onScroll, { passive: true, capture: true })
   if (native) {
     await MobileApp.addListener('backButton', () => {

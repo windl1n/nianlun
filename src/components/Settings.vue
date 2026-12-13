@@ -6,6 +6,7 @@ import { busy, demo, snapshot, switchDemo, journal, native, updatePrefs } from '
 import { download, chooseFile, recover } from '../ui/files'
 import pkg from '../../package.json'
 import { offline, canUpdate, activateUpdate, checkUpdate } from '../ui/offline'
+import DrivePanel from './DrivePanel.vue'
 const prefs = computed(() => journal.value.prefs)
 const upload = ref<HTMLInputElement>()
 const changed = computed(() =>
@@ -156,6 +157,7 @@ function reset() {
         </button>
       </div>
     </section>
+    <DrivePanel v-if="!demo" />
     <section v-if="!native" class="nl-block nl-set">
       <h2>离线与更新</h2>
       <div class="nl-setting">

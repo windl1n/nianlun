@@ -1,0 +1,98 @@
+#treediary .nl-drive {
+  overflow-wrap: anywhere;
+}
+#treediary .nl-drive .nl-cloud-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#treediary .nl-drive .nl-cloud-title svg:not(#nl-stats-graph) {
+  color: var(--forest);
+  width: 19px;
+  height: 19px;
+}
+#treediary .nl-drive .nl-setting > div {
+  min-width: 0;
+}
+#treediary .nl-drive .nl-secondary {
+  flex-shrink: 0;
+}
+#treediary .nl-drive p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+#treediary .nl-drive .nl-drive-msg {
+  color: var(--forest);
+}
+#treediary .nl-drive .nl-drive-msg.warn {
+  color: var(--danger);
+}
+#treediary .nl-cloud-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--sub);
+}
+#treediary .nl-cloud-foot summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+#treediary .nl-cloud-foot button {
+  font-size: 13px;
+  flex-shrink: 0;
+  padding: 6px 0;
+}
+#treediary .nl-cloud-foot p {
+  font-size: 13px;
+}
+#treediary .nl-cloud-confirm {
+  background: var(--tint-bg);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+#treediary .nl-cloud-review {
+  margin: 16px 0;
+}
+#treediary .nl-cloud-review fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0 0 18px;
+}
+#treediary .nl-cloud-review legend {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+#treediary .nl-cloud-review label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--tint-bg);
+  padding: 13px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  margin-top: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#treediary .nl-cloud-review label.chosen {
+  border-color: var(--forest);
+  background: var(--highlight);
+}
+#treediary .nl-cloud-review input {
+  accent-color: var(--forest);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+#treediary .nl-cloud-review b {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  margin-bottom: 3px;
+}
