@@ -68,6 +68,57 @@ test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({
   await record(p, 20, '旋转')
   await expect(p.locator('.nl-entry')).toContainText('旋转')
 })
+test('小屏空白手记和两笔后的末行文字不被居中加号遮住', async ({ page: p }) => {
+  await boot(p)
+  const sizes = [
+    [320, 568],
+    [320, 640],
+    [360, 568],
+    [375, 630],
+    [360, 708],
+    [392, 735],
+    [390, 780],
+  ]
+  async function check(selector: string, label: string) {
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height })
+      const fab = p.locator('.nl-fab')
+      await expect(fab).toBeInViewport({ ratio: 1 })
+      const box = (await fab.boundingBox())!
+      const blocked = await p.locator(selector).evaluateAll((targets, box) => {
+        const collisions = []
+        for (const el of targets) {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          for (const r of range.getClientRects()) {
+            if (
+              r.width &&
+              r.height &&
+              r.left < box.x + box.width &&
+              r.right > box.x &&
+              r.top < box.y + box.height &&
+              r.bottom > box.y
+            )
+              collisions.push(el.textContent)
+          }
+        }
+        return collisions
+      }, box)
+      expect(blocked, width + '×' + height + ' ' + label).toEqual([])
+      if (label === 'empty') await expect(p.getByText('先看看示例手记')).toBeInViewport({ ratio: 1 })
+      await shot(p, label + '-' + width + 'x' + height)
+    }
+  }
+  await check('.nl-first > button, .nl-first > span', 'empty')
+  await createPiano(p)
+  await record(p, 20, '第一笔')
+  await p.locator('.nl-cell.chosen').click()
+  await record(p, 20, '第二笔')
+  await p.clock.fastForward(7000)
+  await expect(p.locator('.nl-note.up')).toHaveCount(0)
+  await check('.nl-stream-end', 'two')
+})
+
 for (const [width, height, color] of [
   [320, 640, 'dark'],
   [360, 780, 'light'],

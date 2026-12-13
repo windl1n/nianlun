@@ -119,9 +119,10 @@ onBeforeUnmount(() => {
           >{{ weekNow ? '本周' : '所选周' }} <b v-html="rich(total)"
         /></span>
       </div>
-      <div v-if="!days.length" class="nl-empty">
+      <div v-if="!days.length" class="nl-empty" :class="{ 'nl-first': !journal.activities.length }">
         <Icon name="notebook-pen" />
-        <span>{{
+        <span v-if="!journal.activities.length" class="nl-empty-short">还没有记录</span>
+        <span class="nl-hint">{{
           view.focus
             ? '这一天还没有记录'
             : journal.activities.length

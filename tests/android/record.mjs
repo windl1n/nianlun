@@ -19,6 +19,31 @@ try {
     await expect(p.locator('nav')).toBeInViewport({ ratio: 1 })
     await expect(p.locator('.nl-fab')).toBeInViewport({ ratio: 1 })
     await delay(750)
+    const insets = await p.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.padding = 'env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'
+      document.body.appendChild(probe)
+      const top = parseFloat(getComputedStyle(probe).paddingTop)
+      const bottom = parseFloat(getComputedStyle(probe).paddingBottom)
+      probe.remove()
+      const mark = document.querySelector('.nl-mark').getBoundingClientRect()
+      const nav = document.querySelector('nav button').getBoundingClientRect()
+      return {
+        top,
+        bottom,
+        logo: mark.top,
+        navigation: nav.bottom,
+        height: innerHeight,
+        reserved: screen.height - innerHeight,
+      }
+    })
+    console.log('System insets and controls', JSON.stringify(insets))
+    assert.ok(insets.logo >= insets.top, 'Logo overlaps the status bar')
+    assert.ok(
+      insets.navigation <= insets.height - insets.bottom + 1,
+      'Navigation overlaps system controls',
+    )
+    assert.ok(insets.reserved + insets.top + insets.bottom >= 24, 'No system insets on the QA image')
     shot('home')
     const count = await p.locator('.nl-entry').count()
     assert.ok(

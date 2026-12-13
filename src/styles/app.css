@@ -124,9 +124,25 @@ html:has(dialog[open]) {
     min-height: 96px;
   }
 }
+#treediary .nl-first .nl-empty-short {
+  display: none;
+}
 @container (max-width:640px) {
   #treediary .nl-empty {
     text-align: center;
+  }
+  /* Leave the middle clear for the fixed quick-entry action. */
+  #treediary .nl-stream-end {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-align: left;
+  }
+  #treediary .nl-stream-end::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
   }
   #treediary .nl-setting {
     flex-wrap: wrap;
@@ -198,6 +214,41 @@ html:has(dialog[open]) {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+  }
+}
+
+@container (max-width: 640px) {
+  #treediary .nl-stream .nl-first .nl-secondary {
+    display: none;
+  }
+}
+
+/* Short phones already have quick entry in the week and the floating button. */
+@media (max-height: 707px) {
+  @container (max-width: 640px) {
+    #treediary .nl-stream .nl-empty {
+      flex-direction: row;
+      padding-block: 12px 4px;
+      gap: 6px;
+      text-align: left;
+      font-size: 13px;
+    }
+    #treediary .nl-stream .nl-first .nl-hint {
+      display: none;
+    }
+    #treediary .nl-stream .nl-first .nl-empty-short {
+      display: inline;
+    }
+    #treediary .nl-stream .nl-empty button {
+      margin-left: auto;
+      min-height: 40px;
+      font-size: 13px;
+    }
+  }
+  @container (max-width: 359px) {
+    #treediary .nl-stream .nl-empty button svg:not(#nl-stats-graph) {
+      display: none;
     }
   }
 }
