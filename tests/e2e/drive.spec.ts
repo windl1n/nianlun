@@ -12,10 +12,11 @@ test.describe.configure({ mode: 'default', timeout: 55000 })
 let site: ReturnType<typeof staticSite>, url: string
 
 test.beforeAll(async ({}, info) => {
+  // Each worker owns its output directory. No test writes to shared dist/.
   const root = info.outputPath('oauth-web')
   await promisify(execFile)(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'build', '--outDir', root],
+    ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', root],
     {
       env: {
         ...process.env,
@@ -24,7 +25,7 @@ test.beforeAll(async ({}, info) => {
       },
     },
   )
-  site = staticSite(root)
+  site = staticSite(root, '/nianlun/', true)
   await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
   url = 'http://127.0.0.1:' + (site.address() as AddressInfo).port + '/nianlun/'
 })
@@ -38,7 +39,10 @@ const driveAction = (p: Page, key: string) => act(p, 'drive:' + key).click()
 async function start(p: Page, cloud: GoogleMock, fill = true) {
   await cloud.intercept(p)
   await p.clock.install({ time: new Date('2026-12-13T15:00:00+08:00') })
-  await p.goto(url)
+  const response = await p.goto(url)
+  expect(response?.headers()['content-security-policy']).toContain(
+    "connect-src 'self' http://127.0.0.1:*",
+  )
   await expect(sum(p)).toHaveText('0')
   if (fill) await restoreJSON(p, exportFile(fixture([entry('original', { note: '音阶' })])))
   await nav(p, 'settings')
@@ -218,39 +222,43 @@ test('两端离线各自新增、幂等、并发修改、删除冲突，选择�
     await second.close()
   }
 })
-test('上传后丢失响应，前台自动重试，失效后手动授权，重开不静默登录', async ({ page: p }) => {
-  const cloud = new GoogleMock()
-  cloud.failAfterWrite = true
-  await start(p, cloud)
-  await grant(p)
-  await confirm(p, 'error')
-  await expect(panel(p)).toContainText('网络')
-  expect(cloud.files.size).toBe(1)
-  await p.clock.fastForward(6500)
-  await stage(p, 'done')
-  expect(cloud.writes).toBe(1)
-  await change(p, '前台自动同步')
-  await nav(p, 'settings')
-  await p.clock.fastForward(4500)
-  await expect.poll(() => cloud.writes).toBe(2)
-  await stage(p, 'done')
-  cloud.status = 401
-  await sync(p, 'error')
-  await expect(panel(p)).toContainText('授权已过期')
-  await change(p, '本地继续记录')
-  cloud.status = 200
-  await nav(p, 'settings')
-  await link(p)
-  await p.clock.fastForward(3_600_000)
-  await expect(panel(p)).toContainText('授权已过期')
-  const before = cloud.calls.length
-  await p.reload()
-  await expect(panel(p)).toContainText('需要重新授权')
-  expect(cloud.calls).toHaveLength(before)
-  await nav(p, 'home')
-  await expect(act(p, 'edit:original')).toContainText('本地继续记录')
-  expect(cloud.errors).toEqual([])
-})
+test(
+  '上传后丢失响应，前台自动重试，失效后手动授权，重开不静默登录',
+  { tag: '@drop-response' },
+  async ({ page: p }) => {
+    const cloud = new GoogleMock()
+    cloud.failAfterWrite = true
+    await start(p, cloud)
+    await grant(p)
+    await confirm(p, 'error')
+    await expect(panel(p)).toContainText('网络')
+    expect(cloud.files.size).toBe(1)
+    await p.clock.fastForward(6500)
+    await stage(p, 'done')
+    expect(cloud.writes).toBe(1)
+    await change(p, '前台自动同步')
+    await nav(p, 'settings')
+    await p.clock.fastForward(4500)
+    await expect.poll(() => cloud.writes).toBe(2)
+    await stage(p, 'done')
+    cloud.status = 401
+    await sync(p, 'error')
+    await expect(panel(p)).toContainText('授权已过期')
+    await change(p, '本地继续记录')
+    cloud.status = 200
+    await nav(p, 'settings')
+    await link(p)
+    await p.clock.fastForward(3_600_000)
+    await expect(panel(p)).toContainText('授权已过期')
+    const before = cloud.calls.length
+    await p.reload()
+    await expect(panel(p)).toContainText('需要重新授权')
+    expect(cloud.calls).toHaveLength(before)
+    await nav(p, 'home')
+    await expect(act(p, 'edit:original')).toContainText('本地继续记录')
+    expect(cloud.errors).toEqual([])
+  },
+)
 test('收到损坏文件时不保存也不上传，授权窗口关闭可继续使用', async ({ page: p, browser }) => {
   const cloud = new GoogleMock()
   cloud.consent = false

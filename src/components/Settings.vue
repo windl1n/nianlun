@@ -4,7 +4,7 @@ import { Icon } from '../ui/icons'
 import { steps, statFields, readStats, type StatKey, type Stats } from '../domain/model'
 import { busy, demo, snapshot, switchDemo, journal, native, updatePrefs } from '../ui/store'
 import { download, chooseFile, recover } from '../ui/files'
-import pkg from '../../package.json'
+import { version } from '../../package.json'
 import {
   offline,
   canUpdate,
@@ -202,6 +202,6 @@ function reset() {
         <button class="nl-secondary" :disabled="busy" @click="installApp">安装应用</button>
       </div>
     </section>
-    <div class="nl-version">年轮 · v{{ pkg.version }} 试用版</div>
+    <div class="nl-version">年轮 · v{{ version }} 试用版</div>
   </div>
 </template>

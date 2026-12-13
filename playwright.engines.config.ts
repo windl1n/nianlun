@@ -1,0 +1,18 @@
+import { defineConfig } from '@playwright/test'
+import standard from './playwright.config'
+
+// Deliberately use Playwright's patched engines. Neither represents the
+// standalone Safari app, a mobile OS, or Chromium's installation prompt.
+export default defineConfig({
+  ...standard,
+  workers: 2,
+  timeout: 55000,
+  outputDir: 'artifacts/engine-results',
+  use: { ...standard.use, launchOptions: {} },
+  projects: [
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
+  // These two gestures are injected through Chromium's debugging protocol.
+  grepInvert: /滚轮触摸|移动触摸/,
+})

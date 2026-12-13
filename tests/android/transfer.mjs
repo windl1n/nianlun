@@ -129,13 +129,11 @@ try {
     console.log('Pre-import recovery restored 40 minutes')
   })
   const rich = out + 'browser-rich.json'
-  await p
-    .locator('#nl-upload')
-    .setInputFiles({
-      name: 'legacy.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(legacy())),
-    })
+  await p.locator('#nl-upload').setInputFiles({
+    name: 'legacy.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(legacy())),
+  })
   await confirm(p)
   const [full] = await Promise.all([p.waitForEvent('download'), act(p, 'download').click()])
   await full.saveAs(rich)

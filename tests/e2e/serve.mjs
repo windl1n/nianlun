@@ -12,7 +12,7 @@ const mime = {
   '.txt': 'text/plain',
   '.webmanifest': 'application/manifest+json',
 }
-export function staticSite(folder = 'dist', base = '/nianlun/') {
+export function staticSite(folder = 'dist', base = '/nianlun/', localOnly = false) {
   return createServer(async (req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname
     const file = resolve(join(folder, path.slice(base.length) || 'index.html'))
@@ -22,6 +22,12 @@ export function staticSite(folder = 'dist', base = '/nianlun/') {
     }
     try {
       const data = await readFile(file)
+      if (localOnly) {
+        res.setHeader(
+          'Content-Security-Policy',
+          "script-src 'self' http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*; frame-src 'none'; form-action 'none'",
+        )
+      }
       res
         .writeHead(200, {
           'Content-Type': mime[extname(file)] ?? 'application/octet-stream',

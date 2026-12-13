@@ -18,7 +18,7 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--out
 })
 const cloud = new GoogleMock()
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-const server = staticSite(dir)
+const server = staticSite(dir, '/nianlun/', true)
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined),

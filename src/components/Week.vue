@@ -138,8 +138,7 @@ function toggle(a: Activity, group: boolean) {
           :disabled="d > today || d < '1901-01-01'"
           @click="focus(d)"
         >
-          <small>{{ '一二三四五六日'[i] }}</small
-          ><b>{{ dayN(d) }}</b>
+          <small>{{ '一二三四五六日'[i] }}</small><b>{{ dayN(d) }}</b>
         </button>
         <span class="nl-sum">合计</span>
       </div>

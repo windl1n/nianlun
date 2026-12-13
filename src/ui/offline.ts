@@ -92,12 +92,16 @@ export async function registerOffline() {
     offline.value = 'pending'
     registration = await service.register(base + 'sw.js', { scope: base, updateViaCache: 'none' })
     function track() {
-      if (registration?.waiting && service.controller) canUpdate.value = true
+      // WebKit can expose the installing worker as the controller on first
+      // visit. An update requires a different active worker to replace.
+      const staged = registration?.waiting
+      if (staged && registration?.active && registration.active !== staged) canUpdate.value = true
       const worker = registration?.installing
       worker?.addEventListener('statechange', () => {
-        if (worker.state === 'installed' && service.controller) canUpdate.value = true
+        if (worker.state === 'installed' && registration?.active && registration.active !== worker)
+          canUpdate.value = true
         if (worker.state === 'redundant') {
-          if (!service.controller) offline.value = 'failed'
+          if (!registration?.active) offline.value = 'failed'
           else if (!registration?.waiting) inform('更新下载未完成，现有版本可以继续使用')
         }
       })

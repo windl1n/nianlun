@@ -14,11 +14,27 @@ const runner = avd
   : base
 export const test = runner.extend<{ errors: string[] }>({
   errors: [
-    async ({ page }, use) => {
+    async ({ page }, use, info) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('console', (m) => {
-        if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text())
+        if (m.type() !== 'error') return
+        const text = m.text()
+        // Firefox can report an unrelated browser extension's own blocked
+        // requests when the test deliberately takes its context offline.
+        if (
+          text.includes('Cross-Origin Request Blocked') &&
+          /https?:\/\/[\w.-]+\.kaspersky-labs\.com\//.test(text)
+        )
+          return
+        // During this single fault injection the test server closes the socket
+        // after accepting a write. The UI must still report it and converge.
+        if (
+          info.tags.includes('@drop-response') &&
+          /http:\/\/127\.0\.0\.1:\d+\/upload\/drive\/v3\/files/.test(text)
+        )
+          return
+        if (!text.includes('Failed to load resource')) errors.push(text)
       })
       await use(errors)
       expect(errors).toEqual([])

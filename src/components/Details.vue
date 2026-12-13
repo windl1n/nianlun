@@ -110,8 +110,7 @@ function onRing() {
     </div>
     <div v-if="a.unit" class="nl-detail-prog" :class="'tone-' + a.color">
       <div>
-        <b>{{ db.position(a) }}</b
-        ><button
+        <b>{{ db.position(a) }}</b><button
           type="button"
           class="nl-link"
           :data-act="'fixpos:' + a.id"

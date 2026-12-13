@@ -39,6 +39,11 @@ for (const file of files) {
   assert(required.includes(file) || valid.test(file), 'Unexpected file in release directory')
   if (!file.endsWith('.png')) {
     const text = read(file)
+    if (file.endsWith('.js'))
+      assert(
+        !/android:candidate|test:avd|tests\/android\/|npm run android:sync/.test(text),
+        'Development scripts in build',
+      )
     assert(
       !/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bGOCSPX-[\w-]{15,}|\bya29\.[A-Za-z0-9_-]{25,}|github_pat_[A-Za-z0-9_]{20,}|"application"\s*:\s*"nianlun"\s*,\s*"format"\s*:/.test(
         text,

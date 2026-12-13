@@ -10,13 +10,14 @@ import type { AddressInfo } from 'node:net'
 for (const base of ['/nianlun/', '/journal-test.v1/']) {
   test(
     '静态子路径 ' + base + ' 资源、清单、安装、升级与离线路由保留手记',
-    async ({ page: p, context }, info) => {
+    async ({ page: p, context, browserName }, info) => {
+      // Each worker owns its output directory. No test writes to shared dist/.
       const root = info.outputPath('site')
       if (base === '/nianlun/') await cp('dist', root, { recursive: true })
       else
         await promisify(execFile)(
           process.execPath,
-          ['node_modules/vite/bin/vite.js', 'build', '--outDir', root],
+          ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', root],
           { env: { ...process.env, NIANLUN_BASE: base } },
         )
       const server = staticSite(root, base)
@@ -38,10 +39,12 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
         await p.goto(url)
         await expect(p.locator('.nl-week')).toBeVisible()
         await p.waitForFunction(() => !!navigator.serviceWorker.controller)
-        const cdp = await context.newCDPSession(p)
-        const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
-        expect(installabilityErrors.filter((err) => err.errorId !== 'in-incognito')).toEqual([])
-        await cdp.detach()
+        if (browserName === 'chromium') {
+          const cdp = await context.newCDPSession(p)
+          const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+          expect(installabilityErrors.filter((err) => err.errorId !== 'in-incognito')).toEqual([])
+          await cdp.detach()
+        }
         const report = await p.evaluate(async () => {
           const reg = await navigator.serviceWorker.ready
           const manifestUrl = document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href

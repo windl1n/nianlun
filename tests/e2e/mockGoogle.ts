@@ -1,4 +1,6 @@
-import type { Page, Route } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect } from '@playwright/test'
 const driveScope = 'https://www.googleapis.com/auth/drive.appdata'
 
@@ -26,22 +28,8 @@ export class GoogleMock {
     await p.exposeFunction(
       'localDriveRequest',
       async (url: string, method: string, headers: Record<string, string>, body: string) => {
-        let answer: { status: number; body: string } | null = null
-        await this.answer({
-          request: () => ({
-            url: () => url,
-            method: () => method,
-            headers: () => headers,
-            postData: () => body,
-          }),
-          fulfill: async (data: { body?: string; json?: unknown; status?: number }) => {
-            answer = { status: data.status ?? 200, body: data.body ?? JSON.stringify(data.json) }
-          },
-          abort: async () => {
-            throw new Error('connection reset')
-          },
-        } as unknown as Route)
-        if (!answer) throw new Error('Missing mock response')
+        const answer = this.answer(url, method, headers, body)
+        if (!answer) throw new Error('connection reset')
         return answer
       },
     )
@@ -80,51 +68,89 @@ export class GoogleMock {
       }
     }, this.token)
   }
+  // Service Workers may bypass browser protocol routing. Keep the SDK,
+  // preflight requests and Drive traffic on a second loopback origin. The
+  // test app's CSP blocks external scripts and connections independently.
   async intercept(p: Page) {
-    await p.context().route('https://accounts.google.com/**', async (route) => {
-      this.calls.push('sdk')
-      if (route.request().url() !== 'https://accounts.google.com/gsi/client') {
-        await route.abort()
+    const server = createServer(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Access-Control-Allow-Origin', '*')
+      res.setHeader('Access-Control-Allow-Headers', 'authorization,content-type,cache-control,pragma')
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS')
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204).end()
         return
       }
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/javascript',
-        body: `window.google={accounts:{oauth2:{initTokenClient(c){
+      if (req.url === '/gsi/client') {
+        this.calls.push('sdk')
+        res.writeHead(200, { 'Content-Type': 'text/javascript' })
+          .end(`window.google={accounts:{oauth2:{initTokenClient(c){
       if(c.scope!=='${driveScope}'||c.include_granted_scopes!==false||!c.client_id.startsWith('7777-'))throw Error('Unexpected OAuth config')
       return {requestAccessToken(q){
         if(q.prompt!=='select_account')throw Error('Expected account choice')
         if(!${this.consent}){c.error_callback({type:'popup_closed'});return}
         c.callback({access_token:'${this.token}',scope:c.scope,expires_in:${this.ttl}})
       }}
-    }}}}`,
-      })
-    })
-    await p.context().route('https://www.googleapis.com/**', async (route) => {
+    }}}}`)
+        return
+      }
       try {
-        await this.answer(route)
-      } catch (e) {
-        this.errors.push(String(e))
-        await route.abort().catch(() => {})
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        const response = this.answer(
+          'https://www.googleapis.com' + req.url,
+          req.method!,
+          req.headers as Record<string, string>,
+          Buffer.concat(chunks).toString('utf8'),
+        )
+        if (response)
+          res.writeHead(response.status, { 'Content-Type': 'application/json' }).end(response.body)
+        else res.destroy()
+      } catch (error) {
+        this.errors.push(String(error))
+        res.destroy()
       }
     })
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    server.unref()
+    const host = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+    p.once('close', () => {
+      server.close()
+      server.closeAllConnections()
+    })
+    await p.addInitScript((host) => {
+      const el = HTMLScriptElement.prototype
+      const src = Object.getOwnPropertyDescriptor(el, 'src')!
+      Object.defineProperty(el, 'src', {
+        ...src,
+        set(value: string) {
+          if (value === 'https://accounts.google.com/gsi/client') value = host + '/gsi/client'
+          return src.set!.call(this, value)
+        },
+      })
+      const send = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input, location.href)
+        if (url.origin === location.origin) return send(input, init)
+        if (url.origin !== 'https://www.googleapis.com' || typeof input !== 'string')
+          throw new Error('Unexpected external fetch')
+        return send(host + url.pathname + url.search, init)
+      }
+    }, host)
+    p.on('request', (r) => {
+      if (/^https:\/\/(accounts\.google|www\.googleapis)\.com\//.test(r.url()))
+        this.errors.push('Unexpected external request')
+    })
   }
-  private async answer(route: Route) {
-    const req = route.request(),
-      url = new URL(req.url())
-    const headers = {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'authorization,content-type,cache-control,pragma',
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,OPTIONS',
-    }
-    if (req.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers })
-      return
-    }
-    const respond = (json: unknown, status = 200) => route.fulfill({ json, status, headers })
-    this.calls.push(req.method() + ' ' + url.pathname)
-    expect(req.headers()['authorization']).toBe('Bearer ' + this.token)
-    expect(req.url()).not.toContain(this.token)
+  private answer(href: string, method: string, headers: Record<string, string>, payload: string) {
+    const url = new URL(href)
+    const respond = (json: unknown, status = 200) => ({ status, body: JSON.stringify(json) })
+    this.calls.push(method + ' ' + url.pathname)
+    expect(headers['authorization']).toBe('Bearer ' + this.token)
+    expect(href).not.toContain(this.token)
     if (this.status !== 200) return respond({}, this.status)
     if (url.pathname === '/drive/v3/about')
       return respond({ user: { permissionId: this.account, emailAddress: 'tester@example.test' } })
@@ -135,18 +161,14 @@ export class GoogleMock {
       })
     }
     const id = url.pathname.split('/').at(-1)!
-    if (req.method() === 'GET' && url.pathname.startsWith('/drive/v3/files/')) {
+    if (method === 'GET' && url.pathname.startsWith('/drive/v3/files/')) {
       const file = this.files.get(id)
       if (!file) return respond({}, 404)
-      return route.fulfill({
-        body: this.badData ? '{' : file.data,
-        headers,
-        contentType: 'application/json',
-      })
+      return { status: 200, body: this.badData ? '{' : file.data }
     }
-    if (req.method() === 'POST' && url.pathname === '/upload/drive/v3/files') {
-      const split = req.headers()['content-type'].split('boundary=')[1]
-      const chunks = req.postData()!.split('--' + split)
+    if (method === 'POST' && url.pathname === '/upload/drive/v3/files') {
+      const split = headers['content-type'].split('boundary=')[1]
+      const chunks = payload.split('--' + split)
       const meta = JSON.parse(chunks[1].split('\r\n\r\n')[1])
       expect(meta.parents).toEqual(['appDataFolder'])
       const data = chunks[2].split('\r\n\r\n')[1].trim()
@@ -155,20 +177,20 @@ export class GoogleMock {
       this.writes++
       if (this.failAfterWrite) {
         this.failAfterWrite = false
-        return route.abort('connectionreset')
+        return null
       }
       return respond({ id: newId })
     }
-    if (req.method() === 'PATCH' && url.pathname.startsWith('/upload/drive/v3/files/')) {
+    if (method === 'PATCH' && url.pathname.startsWith('/upload/drive/v3/files/')) {
       const file = this.files.get(id)!
-      const data = req.postData()!
+      const data = payload
       expect(file.name).toBe('nianlun-v2-' + JSON.parse(data).drive.writer + '.json')
       file.data = data
       file.version = String(Number(file.version) + 1)
       this.writes++
       if (this.failAfterWrite) {
         this.failAfterWrite = false
-        return route.abort('connectionreset')
+        return null
       }
       return respond({ id })
     }

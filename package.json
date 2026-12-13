@@ -1,8 +1,8 @@
 {
   "name": "nianlun",
   "private": true,
-  "version": "0.3.0",
-  "androidVersionCode": 3,
+  "version": "0.4.0",
+  "androidVersionCode": 4,
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -19,6 +19,8 @@
     "android:candidate": "npm run typecheck && npm run android:sync && node scripts/android.mjs --candidate",
     "test:avd": "node tests/android/record.mjs && node tests/android/transfer.mjs",
     "test:avd:ui": "node tests/android/matrix.mjs",
+    "test:avd:cold": "node tests/android/cold.mjs",
+    "test:avd:fresh": "node tests/android/fresh.mjs",
     "test:avd:reload": "node tests/android/reload.mjs",
     "test:avd:minified": "node tests/android/minified.mjs",
     "test:avd:display": "node tests/android/display.mjs",
@@ -27,8 +29,9 @@
     "preview": "vite preview",
     "test": "vitest run tests/unit",
     "test:e2e": "playwright test",
+    "test:engines": "playwright test --config playwright.engines.config.ts",
     "check": "npm run build && npm test && npm run test:e2e",
-    "format": "prettier --write src tests scripts vite.config.ts capacitor.config.ts playwright.config.ts"
+    "format": "prettier --write src tests scripts vite.config.ts capacitor.config.ts playwright*.config.ts"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",

@@ -63,8 +63,26 @@ export function cold() {
 export const act = (p, k) => p.locator('[data-act="' + k + '"]:visible').first()
 export const back = () => shell('input', 'keyevent', '4')
 export const tree = () => {
-  shell('uiautomator', 'dump', '/sdcard/nianlun-qa-ui.xml')
-  return shell('cat', '/sdcard/nianlun-qa-ui.xml')
+  const file = '/sdcard/nianlun-qa-ui.xml'
+  // AOSP 35 sometimes returns exit code zero but no UI root, or exits with
+  // 137 on binder teardown after writing the tree. Require an explicit fresh
+  // dump before reading the file. Never retry taps or other user actions.
+  let success = false
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      if (shell('uiautomator', 'dump', file).includes('dumped to: ' + file)) {
+        success = true
+        break
+      }
+    } catch (error) {
+      if (error.status !== 137 || !error.stdout?.includes('dumped to:')) throw error
+    }
+    console.warn('No confirmed UI snapshot, attempt', attempt)
+  }
+  assert.ok(success, 'Android could not take a fresh UI snapshot')
+  const xml = shell('cat', file)
+  assert.ok(xml.endsWith('</hierarchy>'))
+  return xml
 }
 export function tapNode(node) {
   const m = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
@@ -75,9 +93,8 @@ export function tapNode(node) {
 export async function waitNode(filter) {
   for (let i = 0; i < 4; i++) {
     await delay(500)
-    const node = tree()
-      .match(/<node\b[^>]*>/g)
-      ?.find((n) => filter.test(n))
+    const xml = tree()
+    const node = xml.match(/<node\b[^>]*>/g)?.find((n) => filter.test(n))
     if (node) return node
   }
   shot('system-dialog')
