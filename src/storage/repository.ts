@@ -13,12 +13,17 @@ import {
 
 /** Local metadata never leaves the device. The actor is new on restore, including
  * when two devices import the same file while both are offline. */
+export type Provider = 'drive' | 's3'
 export interface Head {
   actor: string
   epoch: string
   revision: number
   hasRecovery: boolean
+  // In older journals owner always means Google Drive. A journal can only
+  // have one active provider, but retains each binding across disconnection.
   owner: string | null
+  s3Owner?: string
+  provider?: Provider
   linked: boolean
   lastSync: number | null
   syncedRevision?: number
@@ -114,7 +119,14 @@ export class Repository {
     const next = await this.write(
       base,
       [...rows.values()],
-      { ...newHead(), hasRecovery: true, owner: base.head.owner, syncedRevision: 0 },
+      {
+        ...newHead(),
+        hasRecovery: true,
+        owner: base.head.owner,
+        s3Owner: base.head.s3Owner,
+        provider: base.head.provider,
+        syncedRevision: 0,
+      },
       true,
     )
     if (!next) throw new Conflict(await this.driver.read())
@@ -124,7 +136,9 @@ export class Repository {
   async reconcile(
     base: Snapshot,
     updates: Version[],
-    metadata: Partial<Pick<Head, 'owner' | 'linked' | 'lastSync' | 'syncedRevision'>>,
+    metadata: Partial<
+      Pick<Head, 'owner' | 's3Owner' | 'provider' | 'linked' | 'lastSync' | 'syncedRevision'>
+    >,
   ) {
     const next = await this.write(base, updates, metadata)
     if (!next) throw new Conflict(await this.driver.read())

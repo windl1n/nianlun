@@ -1,13 +1,15 @@
+import { sha256 } from '../domain/hash'
 import { z } from '../domain/schema'
-import { MAX_BYTES, openDocument, protectFile, exportFile } from '../domain/backup'
-import { uid, type Rows } from '../domain/model'
-import { SyncError, type Cloud, type Replica } from './service'
+import { MAX_BYTES } from '../domain/backup'
+import { uid } from '../domain/model'
+import { request, type Request } from './http'
+import { decode, payload, replicaName, replicaWriter } from './replica'
+import { SyncError, type Account, type Cloud, type Problem, type Replica } from './service'
 
 export const driveScope = 'https://www.googleapis.com/auth/drive.appdata'
 const origin = 'https://www.googleapis.com'
 const api = origin + '/drive/v3'
 const upload = origin + '/upload/drive/v3/files'
-const actorId = z.string().regex(/^[0-9a-f]{32}$/)
 const fileId = z.string().regex(/^[\w-]+$/)
 const identity = z.object({
   user: z.object({ permissionId: z.string().min(1), emailAddress: z.string().optional() }),
@@ -24,18 +26,7 @@ const listing = z.object({
   nextPageToken: z.string().optional(),
   incompleteSearch: z.boolean().optional(),
 })
-const header = z.object({
-  application: z.literal('nianlun'),
-  format: z.literal(2),
-  drive: z.object({ version: z.literal(1), writer: actorId, owner: z.string().regex(/^[0-9a-f]{64}$/) }),
-})
 const created = z.object({ id: fileId })
-export interface Account {
-  owner: string
-  label: string
-}
-type Request = (url: string, options: RequestInit) => Promise<Response>
-type Data = { text: string; location: string | null }
 const invalid = () => new SyncError('invalid')
 
 function parse<T>(schema: z.ZodType<T>, text: string): T {
@@ -46,117 +37,43 @@ function parse<T>(schema: z.ZodType<T>, text: string): T {
   }
 }
 
-async function readText(response: Response, limit: number) {
-  if (Number(response.headers.get('content-length')) > limit) throw invalid()
-  const stream = response.body?.getReader()
-  if (!stream) return ''
-  const decoder = new TextDecoder('utf-8', { fatal: true })
-  const parts: string[] = []
-  let size = 0
-  for (;;) {
-    const { value, done } = await stream.read()
-    if (done) break
-    size += value.byteLength
-    if (size > limit) {
-      await stream.cancel()
-      throw invalid()
-    }
-    parts.push(decoder.decode(value, { stream: true }))
+function driveProblem(status: number, text: string): Problem {
+  if (status === 401) return 'expired'
+  if (status === 403) {
+    if (/rateLimitExceeded|userRateLimitExceeded/i.test(text)) return 'network'
+    if (/storageQuotaExceeded/i.test(text)) return 'quota'
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(text)) return 'configuration'
+    return 'denied'
   }
-  return parts.join('') + decoder.decode()
+  if ([404, 408, 409, 429].includes(status) || status >= 500) return 'network'
+  return 'invalid'
 }
-async function request(
+
+function driveRequest(
   token: string,
   send: Request,
   signal: AbortSignal,
   url: string,
   init: RequestInit = {},
-  limit = 1024 * 1024,
-): Promise<Data> {
-  if (signal.aborted) throw new SyncError('cancelled')
-  // Never follow redirects carrying credentials or reuse session URLs from
-  // untrusted origins. Limit the timeout over the response body as well.
-  const target = new URL(url)
-  if (target.origin !== origin || target.username || target.password) throw invalid()
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  signal.addEventListener('abort', abort, { once: true })
-  const timeout = setTimeout(abort, init.body || limit === MAX_BYTES ? 120000 : 30000)
-  try {
-    const headers = new Headers(init.headers)
-    headers.set('Authorization', 'Bearer ' + token)
-    const response = await send(url, {
-      ...init,
-      headers,
-      signal: controller.signal,
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-    })
-    if (!response.ok) {
-      if (response.status === 401) throw new SyncError('expired')
-      if (response.status === 403) {
-        const error = await readText(response, 64000)
-        if (/rateLimitExceeded|userRateLimitExceeded/i.test(error)) throw new SyncError('network')
-        if (/storageQuotaExceeded/i.test(error)) throw new SyncError('quota')
-        if (/accessNotConfigured|SERVICE_DISABLED/i.test(error)) throw new SyncError('configuration')
-        throw new SyncError('denied')
-      }
-      if ([404, 408, 409, 429].includes(response.status) || response.status >= 500)
-        throw new SyncError('network')
-      throw invalid()
-    }
-    const text = await readText(response, limit)
-    if (signal.aborted) throw new SyncError('cancelled')
-    return { text, location: response.headers.get('Location') }
-  } catch (e) {
-    if (signal.aborted) throw new SyncError('cancelled')
-    if (e instanceof SyncError) throw e
-    throw new SyncError('network')
-  } finally {
-    clearTimeout(timeout)
-    signal.removeEventListener('abort', abort)
-  }
+  limit?: number,
+) {
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', 'Bearer ' + token)
+  return request(send, origin, signal, url, { ...init, headers }, driveProblem, limit)
 }
+
 async function identify(token: string, send: Request, signal: AbortSignal): Promise<Account> {
-  const result = await request(
+  const result = await driveRequest(
     token,
     send,
     signal,
     api + '/about?fields=user(permissionId,emailAddress)',
   )
   const { user } = parse(identity, result.text)
-  const bytes = new TextEncoder().encode('nianlun:drive:v1:' + user.permissionId)
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  const owner = Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join('')
+  const owner = await sha256('nianlun:drive:v1:' + user.permissionId)
   const label = user.emailAddress || 'Google 账号 · ' + owner.slice(0, 8)
   return { owner, label }
 }
-async function payload(rows: Rows, owner: string, writer: string) {
-  let text: string
-  try {
-    const base = exportFile(rows)
-    text = await protectFile(
-      base.slice(0, -1) + ',"drive":' + JSON.stringify({ version: 1, owner, writer }) + '}',
-    )
-  } catch {
-    throw invalid()
-  }
-  const data = new Blob([text], { type: 'application/json' })
-  if (data.size > MAX_BYTES) throw invalid()
-  return data
-}
-async function decode(text: string, owner: string, actor: string) {
-  const { drive } = parse(header, text)
-  if (drive.writer !== actor || drive.owner !== owner) throw invalid()
-  try {
-    return (await openDocument(text)).rows
-  } catch {
-    throw invalid()
-  }
-}
-
 // Tokens and downloaded snapshots have the lifetime of this in-memory session.
 export async function openDrive(
   token: string,
@@ -167,13 +84,14 @@ export async function openDrive(
   const account = await identify(token, send, signal)
   const cache = new Map<string, { tag: string; replica: Replica }>()
   const call = (s: AbortSignal, url: string, options?: RequestInit, limit?: number) =>
-    request(token, send, s, url, options, limit)
+    driveRequest(token, send, s, url, options, limit)
   return {
+    provider: 'drive',
     ...account,
     async read(s) {
       const current = await identify(token, send, s)
       if (current.owner !== account.owner) throw new SyncError('wrong-account')
-      const descriptors = new Map<string, z.infer<typeof driveFile>>()
+      const descriptors = new Map<string, z.infer<typeof driveFile> & { actor: string }>()
       const pages = new Set<string>()
       let page: string | undefined
       do {
@@ -187,10 +105,8 @@ export async function openDrive(
         const data = parse(listing, (await call(s, api + '/files?' + query)).text)
         if (data.incompleteSearch) throw new SyncError('network')
         for (const file of data.files) {
-          if (!/^nianlun-v\d+-/.test(file.name)) continue
-          if (!/^nianlun-v2-[a-f0-9]{32}\.json$/.test(file.name) || Number(file.size) > MAX_BYTES)
-            throw invalid()
-          descriptors.set(file.id, file)
+          const actor = replicaWriter(file.name, Number(file.size))
+          if (actor) descriptors.set(file.id, { ...file, actor })
         }
         page = data.nextPageToken
         if (page && pages.has(page)) throw invalid()
@@ -198,7 +114,7 @@ export async function openDrive(
       } while (page)
       const replicas: Replica[] = []
       for (const file of descriptors.values()) {
-        const actor = file.name.slice('nianlun-v2-'.length, -5)
+        const { actor } = file
         const tag = file.version || file.md5Checksum || ''
         const item = cache.get(file.id)
         if (tag && item && item.tag === tag && item.replica.actor === actor) {
@@ -206,7 +122,11 @@ export async function openDrive(
           continue
         }
         const result = await call(s, api + '/files/' + file.id + '?alt=media', {}, MAX_BYTES)
-        const replica = { fileId: file.id, actor, rows: await decode(result.text, account.owner, actor) }
+        const replica = {
+          fileId: file.id,
+          actor,
+          rows: await decode('drive', result.text, account.owner, actor),
+        }
         replicas.push(replica)
         if (tag) cache.set(file.id, { tag, replica })
       }
@@ -214,21 +134,20 @@ export async function openDrive(
       return replicas
     },
     async write(actor, id, rows, s) {
-      if (!actorId.safeParse(actor).success || (id !== undefined && !fileId.safeParse(id).success))
-        throw invalid()
-      const body = await payload(rows, account.owner, actor)
+      if (id !== undefined && !fileId.safeParse(id).success) throw invalid()
+      const body = await payload('drive', rows, account.owner, actor)
       const method = id ? 'PATCH' : 'POST'
       const url = upload + (id ? '/' + id : '')
       const metadata = JSON.stringify(
         id
           ? {}
           : {
-              name: 'nianlun-v2-' + actor + '.json',
+              name: replicaName(actor),
               parents: ['appDataFolder'],
               mimeType: 'application/json',
             },
       )
-      let result: Data
+      let result: { text: string }
       if (body.size > 5_000_000) {
         const session = await call(s, url + '?uploadType=resumable&fields=id', {
           method,
@@ -239,12 +158,10 @@ export async function openDrive(
           },
           body: metadata,
         })
-        if (
-          !session.location ||
-          (!session.location.startsWith(upload + '?') && !session.location.startsWith(upload + '/'))
-        )
+        const location = session.headers.get('Location')
+        if (!location || (!location.startsWith(upload + '?') && !location.startsWith(upload + '/')))
           throw invalid()
-        result = await call(s, session.location, { method: 'PUT', body })
+        result = await call(s, location, { method: 'PUT', body })
       } else if (id) {
         result = await call(s, url + '?uploadType=media&fields=id', { method, body })
       } else {

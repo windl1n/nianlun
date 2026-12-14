@@ -6,7 +6,7 @@ import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
-for (const base of ['/nianlun/', '/journal-test.v1/']) {
+for (const base of ['/nianlun/', '/journal-test.v1/', '/']) {
   test(
     '静态子路径 ' + base + ' 资源、清单、安装、升级与离线路由保留手记',
     async ({ page: p, context, browserName }, info) => {
@@ -35,7 +35,10 @@ for (const base of ['/nianlun/', '/journal-test.v1/']) {
             requests.push(address.origin + address.pathname)
           }
         })
-        await p.goto(url)
+        const first = await p.goto(url)
+        expect(first?.status()).toBe(200)
+        expect(first?.headers()['cache-control']).toBe('no-cache')
+        expect(first?.headers()['cross-origin-opener-policy']).toBe('same-origin-allow-popups')
         await expect(p.locator('.nl-week')).toBeVisible()
         await p.waitForFunction(() => !!navigator.serviceWorker.controller)
         if (browserName === 'chromium') {

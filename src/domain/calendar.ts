@@ -13,6 +13,11 @@ export function plus(day: string, distance: number) {
   return ymd(d)
 }
 export const monday = (day: string) => plus(day, -((parseDay(day).getDay() + 6) % 7))
+// Browsing a previous week proposes the same weekday, within the journal's range.
+export function dayInWeek(week: string, today: string) {
+  const day = plus(week, (parseDay(today).getDay() + 6) % 7)
+  return day < '1901-01-01' ? '1901-01-01' : day
+}
 export const weekDays = (day: string) => Array.from({ length: 7 }, (_, i) => plus(monday(day), i))
 export const md = (d: string) => monthN(d) + '月' + dayN(d) + '日'
 export const weekd = (d: string) => '周' + '日一二三四五六'[parseDay(d).getDay()]

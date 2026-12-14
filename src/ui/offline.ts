@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { native, busy, modal, confirmBox, inform } from './store'
-import { drive, inFlight, review } from './cloud'
+import { syncState, inFlight, review } from './cloud'
 export const offline = ref<'pending' | 'ready' | 'failed' | 'native'>(native ? 'native' : 'pending')
 export const canUpdate = ref(false)
 interface InstallEvent extends Event {
@@ -27,7 +27,7 @@ const editing = () =>
   confirmBox.value ||
   inFlight.value ||
   review.value ||
-  drive.stage === 'confirm'
+  syncState.stage === 'confirm'
 let listening = false
 let inspection = 0
 export async function verifyOffline(repair = false) {

@@ -1,20 +1,34 @@
 # Google Drive 同步与实测
 
-**状态**　客户端、合并、请求层与界面已实现。浏览器双实例和 Android 模拟器与浏览器之间均跑过模拟同步。没有实际 Google 账号、真实授权结果、真实网盘读写或真机同步验收。未配置 Web 客户端 ID 时不显示授权按钮。
+**0.5.0 网页入口**　先运行 `nix run .` 或使用已经启动的预览，打开[云端同步](http://localhost:4173/nianlun/#/settings/sync)，点「连接 Google Drive」。在 Google 窗口选择账号并授权。返回年轮后核对账号，按需先导出本机备份，再点「确认并同步」。归档源码中的内置 ID 已替换为占位符，使用时请配置自己的 Web 客户端 ID。账号密码只在 Google 页面输入。
 
-## 两端的接入条件
+## 部署者如何配置两端
 
-1. 准备一个专用于测试的 Google Cloud 项目，启用 Drive API，按 [创建凭据](https://developers.google.com/workspace/guides/create-credentials) 配置受众、测试用户、应用资料和 OAuth 客户端。Android 和网页必须使用同一个 Cloud 项目。测试账号只使用虚构手记。
-2. Web 客户端类型选 Web 应用。授权 JavaScript 来源填 `http://localhost:4173`，如实际使用其他主机或端口，按实际来源单独登记。来源不含路径或哈希。部署后来源示例为 `https://<账号>.github.io`，应用网页可位于其 `/nianlun/` 路径。见 [Web 授权设置](https://developers.google.com/identity/oauth2/web/guides/setup)。
-3. 将**公开 Web Client ID** 写入本机 `.env.local` 的 `VITE_GOOGLE_CLIENT_ID`。可从 [空白样例](../.env.example) 复制。重新执行 `npm run build` 和 `npm run preview`，打开 [本地试用页](http://localhost:4173/nianlun/)。如果旧版本已缓存，到「设置 → 离线与更新」检查并更新。无需任何客户端密钥、密码或刷新令牌。不要在聊天、代码或构建变量里粘贴这些凭据。
-4. Android 客户端使用试用包名 `app.nianlun.trial`。本机当前调试证书 SHA-1 为 `CE:AF:91:CC:45:02:50:5C:5A:46:2C:B5:B9:F6:34:48:0B:A3:AA:63`。重新生成证书或换到其他开发机后，按实际 APK 重新核对。Android 端使用 [Google Identity 的 AuthorizationClient](https://developers.google.com/identity/authorization/android)，依赖 Google Play 服务。原生流程按包名和证书匹配，不需要把 Web 端的私密值写入 APK。
-5. 公开登录前需要单独核查 OAuth 生产受众、应用主页、隐私说明、支持渠道和 [品牌与域名验证要求](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)。不能预先假定共享父域满足验证条件。候选正式包使用实际分发证书的指纹。
+1. 在自己的 Google Cloud 项目[启用 Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)，按 [Google 的创建凭据说明](https://developers.google.com/workspace/guides/create-credentials) 设置应用资料、受众及测试用户。同一环境下，Web 和 Android 在同一个项目中各建对应类型的客户端。同一账号在不同项目的应用数据目录可能不同。切换项目前请先导出手记。
+2. [创建 OAuth 客户端](https://console.cloud.google.com/auth/clients)，类型选「Web 应用」。在「已获授权的 JavaScript 来源」中添加 `http://localhost` 和 `http://localhost:4173`。可点年轮中的「复制来源」取得当前来源。其他端口和域名需单独登记。请省去 `/nianlun/`、哈希和末尾斜线。参见 [Google 本机测试设置](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)。
+3. 默认 GitHub Pages 项目网址 `https://windl1n.github.io/nianlun/` 对应的授权来源是 `https://windl1n.github.io`。自行部署请登记实际来源。仅需临时更改时，点「客户端设置」，填入以 `.apps.googleusercontent.com` 结尾的公开 Web 客户端 ID，点「保存 ID」。年轮无需客户端密钥、授权码或刷新令牌。
+4. Android 试用包名是 `app.nianlun.trial`。可[在本机生成调试签名并查看指纹](工程与验证.md#linux-与-nix)。在同一项目的[客户端列表](https://console.cloud.google.com/auth/clients)选择「创建客户端 → Android」，登记包名和[实际分发证书的 SHA-1](https://developers.google.com/android/guides/client-auth)。用 `apksigner verify --print-certs <已签名的.apk>` 核对签名证书。采用 Play 应用签名时使用 Play Console 中的应用签名证书。包名和证书不变时，升级沿用原客户端。Android 端通过 [AuthorizationClient](https://developers.google.com/identity/authorization/android) 调起 Google Play 服务，无需把客户端 ID 或私钥填入应用。
+5. 公开登录前按 [OAuth 政策](https://developers.google.com/identity/protocols/oauth2/policies) 区分测试与生产项目。核查生产受众、应用主页、隐私说明、支持渠道和 [品牌与域名验证要求](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)。不能预先假定共享父域满足验证条件。
 
 有关导出文件、断开关联、账号归属和清理数据的说明，见[数据与隐私说明草案](数据与隐私说明-草案.md)。
 
+## 找不到授权入口时
+
+| 看到的情况 | 处理方法 |
+| --- | --- |
+| 仍提示未配置，或显示「准备授权」 | 旧版先保存草稿，再到「离线与更新 → 检查更新 → 立即更新」。不要清除站点数据 |
+| 显示 S3 或没有云端同步区 | 示例手记需先点「返回我的手记」。如果已关联 S3，先核对同步结果并断开。再点同步区顶部的「Google Drive」切换服务 |
+| 已有「重新授权」 | 点它即可再次连接原来的账号 |
+| 弹窗被拦截 | 首次加载较慢时，再点一次连接即可直接打开窗口。若仍被拦截，请允许本站弹窗 |
+| 无法加载组件 | 确认在线，检查浏览器能否访问 `accounts.google.com`，允许该站点的授权弹窗 |
+| 弹窗出现 `origin_mismatch`、`invalid_client` 或拒绝访问 | 按第 1–3 步核对项目、客户端类型、完整来源和测试账号。保存更正后再次授权 |
+| 重开后要求重新授权 | 属于预期行为。网页仅记住公开 ID 和绑定信息，访问令牌只在当前会话使用 |
+
+自定义 ID 只保存在此浏览器的当前站点和应用路径下，不随手记导出。「客户端设置 → 恢复默认」可移除自定义值。npm 构建可用 [空白样例](../.env.example) 创建 `.env.local`，设置 `VITE_GOOGLE_CLIENT_ID`。Pages 工作流使用仓库变量 `NIANLUN_GOOGLE_WEB_CLIENT_ID`。未设置或留空时仅使用占位符。Nix 使用明确的源码清单，不读取本机 `.env.local`。
+
 ## 用户如何控制同步
 
-- 未授权时本地使用完全独立。网页在点「准备授权」后才请求 Google Identity 脚本，再由用户点选账号，遵循 [Web Token Model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。Android 由 Google Play 服务显示账号选择。应用只请求 [Drive 的应用数据目录权限](https://developers.google.com/workspace/drive/api/guides/appdata) `https://www.googleapis.com/auth/drive.appdata`。
+- 本地使用完全独立。网页在点「连接 Google Drive」或「重新授权」后才请求 Google Identity 脚本并打开授权窗口，遵循 [Web Token Model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。Android 由 Google Play 服务显示账号选择。应用只请求 [Drive 的应用数据目录权限](https://developers.google.com/workspace/drive/api/guides/appdata) `https://www.googleapis.com/auth/drive.appdata`。
 - 选择账号后通过 [about.get](https://developers.google.com/workspace/drive/api/reference/rest/v3/about/get) 核对身份，显示返回的账号或标识摘要。此时尚未取回或上传手记。**确认并同步**后才开始合并。用 Google API 返回的 permissionId 生成 SHA-256 摘要，绑定当前本机手记。该摘要也出现在云端文件头中。不同账号在读写手记之前被拒绝。另一账号请使用独立浏览器资料或单独的空白设备。
 - 账号标签和访问令牌不进入年轮数据库、备份或 Service Worker。授权方和系统服务有独立的账号状态。令牌过期或重启后请再次主动授权。纯静态网页没有后台服务器，关闭后不会同步。会话有效并处于前台时，本机写入后约 3.5 秒、回到前台和恢复联网时尝试同步，空闲约 90 秒复查。网络错误会从 5 秒逐步退避至 2 分钟。手动「立即同步」可主动核对进度。
 - 断开关联会停止本机同步，并保留本机手记、原账号归属和云端文件。联网请求若已经提交，断开时可能已写入。也可到 [Google 账号第三方连接](https://myaccount.google.com/connections) 撤销授权。撤销前先导出本机副本。导入文件会替换当前本机资料、重置写入实例并断开同步，不会将另一账号自动绑定。
@@ -31,9 +45,10 @@
 
 | 层级 | 可重跑检查 | 结果 |
 | --- | --- | --- |
-| 合并算法 | `npm test`，sync.test.ts | 两端并行、三端冲突、删除、同名、顺序差异、断开与重试等 13 例通过 |
+| 合并算法 | `npm test`，sync.test.ts | 两端并行、三端冲突、删除、同名、服务隔离、断开与重试通过 |
 | Drive v3 请求 | `npm test`，drive.test.ts | 12 例本地构造 HTTP 响应，分页、状态码、体积、账号校验与写入方式通过 |
-| 浏览器交互 | `npm run test:e2e -- drive` | 两个真实浏览器资料库，替换 Google 脚本与 HTTP 响应，4 组通过 |
+| 浏览器交互 | `npm run test:e2e -- drive` | 两个独立浏览器资料库，替换 Google 脚本与 HTTP 响应，包含一键授权、弹窗重试、配置覆盖和服务切换，7 组通过 |
+| 网页登录窗口 | 本机首次点「连接 Google Drive」 | Chromium、Firefox 和 WebKit 都到达真实 Google 登录页，随后取消，未提交账号 |
 | Android 无 Play 服务 | `node tests/android/no-play.mjs` | 无法授权时正确提示，本机可继续记录 |
 | 模拟器与 Chrome | `node tests/android/cloud.mjs` | Android 使用实际 SQLite，Chrome 使用真实 IndexedDB。两端的 OAuth 和 Drive 响应均由测试脚本提供，40 → 80 → 40、冲突、删除及断开冷启动通过 |
 | 真实 Google 服务和真机 | 下面的实测表 | 全部待实测 |

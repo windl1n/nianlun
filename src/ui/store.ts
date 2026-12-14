@@ -1,7 +1,7 @@
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Journal } from '../domain/journal'
-import { ymd, monday } from '../domain/calendar'
+import { ymd, monday, dayInWeek } from '../domain/calendar'
 import {
   readStats,
   type Key,
@@ -131,11 +131,11 @@ export async function initialize() {
       }
     }
     ready.value = true
-    navigate(hashPage(), false)
+    followHash()
     window.addEventListener('focus', refresh)
     window.addEventListener('pageshow', refresh)
     window.addEventListener('hashchange', () => {
-      if (!busy.value) navigate(hashPage(), false)
+      if (!busy.value) followHash()
     })
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void refresh()
@@ -146,8 +146,19 @@ export async function initialize() {
       '暂时无法打开本地手记。请检查设备存储空间或浏览器的站点数据权限，然后重试。请勿清除数据或卸载应用。'
   }
 }
-function hashPage(): Page {
-  return pages.find((p) => location.hash === '#/' + p) ?? 'home'
+function followHash() {
+  const section = location.hash.match(/^#\/settings\/(sync|backup)$/)?.[1]
+  if (section === 'sync' || section === 'backup') {
+    navigate('settings', false)
+    void nextTick(() => jumpSettings(section, false))
+  } else navigate(pages.find((p) => location.hash === '#/' + p) ?? 'home', false)
+}
+export function jumpSettings(section: 'sync' | 'backup', writeHash = true) {
+  const target = document.getElementById('nl-' + section)
+  if (!target || demo.value) return
+  if (writeHash) history.replaceState(null, '', '#/settings/' + section)
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'start' })
 }
 function resetView() {
   Object.assign(view, {
@@ -173,7 +184,7 @@ export async function switchDemo(show: boolean) {
     adopt(data)
     resetView()
     navigate('home')
-    inform(show ? '已进入示例手记，试记不会写入个人库' : '已返回我的手记')
+    inform(show ? '示例修改仅本次有效' : '已返回我的手记')
   } catch {
     failure.value = { message: '无法切换手记，原数据保持不变', retry: () => switchDemo(show) }
   } finally {
@@ -222,6 +233,11 @@ export function navigate(page: Page, writeHash = true, mode?: Stats['mode']) {
 }
 export function quick(date?: string, cat?: string) {
   checkDay()
+  if (!date && view.page === 'home') {
+    // Leave the default date implicit so an open draft can still follow midnight.
+    if (view.focus) date = view.focus
+    else if (view.week !== monday(today.value)) date = dayInWeek(view.week, today.value)
+  }
   const active = journal.value.activities.filter((a) => a.status === 'active' && (!cat || a.cat === cat))
   if (!active.length) open({ type: 'activity', cat, then: true, date })
   else open({ type: 'pick', date, cat })

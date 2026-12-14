@@ -19,6 +19,7 @@ import { entry, fixture } from '../fixtures'
 import { describePlan } from '../../src/ui/conflicts'
 
 class Storage implements Cloud {
+  constructor(readonly provider: Cloud['provider'] = 'drive') {}
   owner = 'owner-A'
   files = new Map<string, Replica>()
   reads = 0
@@ -45,7 +46,7 @@ class Storage implements Cloud {
 async function device(cloud: Storage, rows: Rows = new Map()) {
   const repo = new Repository(await IndexedDriver.open(uid()))
   const start = await repo.replace(await repo.driver.read(), rows)
-  await link(repo, start, cloud.owner)
+  await link(repo, start, cloud.owner, cloud.provider)
   const read = () => repo.driver.read()
   const edit = async (...args: Parameters<typeof put>[0][]) => repo.edit(await read(), args.map(put))
   const sync = (signal = new AbortController().signal) => synchronize(repo, cloud, signal)
@@ -327,4 +328,37 @@ describe('分设备双向同步', () => {
     expect(db.categories.map((c) => c.id)).toEqual(['xx', 'yy'])
     expect(db.combos.map((c) => c.cats)).toEqual([['xx'], ['yy']])
   })
+})
+
+it('Drive 与 S3 必须显式断开后才能切换，两端分别核对归属，旧版无 provider 的关联仍可读', async () => {
+  const drive = new Storage()
+  const { repo, read, ok } = await device(drive, initial())
+  const s3 = new Storage('s3')
+  s3.owner = 'folder-A'
+  await repo.reconcile(await read(), [], { provider: undefined })
+  await ok()
+  const syncS3 = () => synchronize(repo, s3, new AbortController().signal)
+  await expect(syncS3()).rejects.toMatchObject({ code: 'wrong-account' })
+  await expect(link(repo, await read(), s3.owner, s3.provider)).rejects.toMatchObject({ code: 'busy' })
+  expect(s3.reads).toBe(0)
+  const separate = await unlink(repo, await read())
+  const linked = await link(repo, separate, s3.owner, s3.provider)
+  expect(linked.head).toMatchObject({
+    provider: 's3',
+    lastSync: null,
+    owner: drive.owner,
+    s3Owner: s3.owner,
+  })
+  await expect(syncS3()).resolves.toMatchObject({ type: 'done', uploaded: true })
+  expect(s3.writes).toBe(1)
+  const before = drive.reads
+  await expect(ok()).rejects.toMatchObject({ code: 'wrong-account' })
+  expect(drive.reads).toBe(before)
+  const replaced = await repo.replace(await read(), initial())
+  expect(replaced.head.linked).toBe(false)
+  await expect(link(repo, replaced, 'other', 's3')).rejects.toMatchObject({ code: 'wrong-account' })
+  await expect(link(repo, replaced, 'other', 'drive')).rejects.toMatchObject({ code: 'wrong-account' })
+  await link(repo, replaced, drive.owner)
+  await ok()
+  expect(exportFile((await read()).rows)).not.toMatch(/folder-A|owner-A|s3Owner|provider/)
 })

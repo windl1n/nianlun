@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Icon } from '../ui/icons'
-defineProps<{ id: string }>()
+withDefaults(defineProps<{ id: string; placeholder?: string }>(), {
+  placeholder: '搜索活动或分类',
+})
 const value = defineModel<string>({ required: true })
 const input = ref<HTMLInputElement>()
+defineExpose({ focus: () => input.value?.focus() })
 function reset() {
   value.value = ''
   input.value?.focus({ preventScroll: true })
@@ -28,8 +31,8 @@ function key(e: KeyboardEvent) {
       type="search"
       :id="id"
       ref="input"
-      placeholder="搜索活动或分类"
-      aria-label="搜索活动或分类"
+      :placeholder="placeholder"
+      :aria-label="placeholder"
       :aria-controls="id + '-results'"
       autocomplete="off"
       enterkeyhint="search"

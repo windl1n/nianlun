@@ -31,9 +31,8 @@ const stage = (p, s) =>
   expect(p.locator('.nl-drive')).toHaveAttribute('data-stage', s, { timeout: 9000 })
 async function login(p) {
   await settings(p)
-  const button = act(p, 'drive:authorize')
-  if ((await button.innerText()) === '准备授权') await button.click()
-  await button.click()
+  if (await p.locator('#nl-sync[data-provider="s3"]').count()) await act(p, 'sync:drive').click()
+  await act(p, 'drive:authorize').click()
   await stage(p, 'confirm')
   await act(p, 'drive:confirm').click()
   await stage(p, 'done')
@@ -63,8 +62,10 @@ async function update(p, old, note = '') {
   }
   await expect(p.locator('dialog[open]')).toHaveCount(0)
 }
+const airplane = shell('settings', 'get', 'global', 'airplane_mode_on')
 const wifi = shell('settings', 'get', 'global', 'wifi_on')
 async function online() {
+  shell('cmd', 'connectivity', 'airplane-mode', airplane === '1' ? 'enable' : 'disable')
   shell('svc', 'wifi', wifi === '1' ? 'enable' : 'disable')
   await web.context().setOffline(false)
 }
@@ -81,6 +82,8 @@ try {
     await home(web)
     await total(web, 40)
     console.log('SQLite → simulated Drive → blank IndexedDB restored 40 minutes')
+    // A fresh emulator can fall back to its cellular connection when Wi-Fi is off.
+    shell('cmd', 'connectivity', 'airplane-mode', 'enable')
     shell('svc', 'wifi', 'disable')
     await web.context().setOffline(true)
     await expect.poll(() => android.evaluate(() => navigator.onLine)).toBe(false)

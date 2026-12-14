@@ -1,8 +1,8 @@
 {
   "name": "nianlun",
   "private": true,
-  "version": "0.4.1",
-  "androidVersionCode": 5,
+  "version": "0.5.0",
+  "androidVersionCode": 6,
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -33,6 +33,7 @@
     "preview": "vite preview",
     "test": "vitest run --dir tests/unit",
     "test:e2e": "playwright test",
+    "test:minio": "playwright test --config playwright.minio.config.ts",
     "test:engines": "playwright test --config playwright.engines.config.ts",
     "check": "npm run build && npm test && npm run test:e2e",
     "format": "prettier --write src tests scripts vite.config.ts capacitor.config.ts playwright*.config.ts"

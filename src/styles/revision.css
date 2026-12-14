@@ -715,18 +715,34 @@
   }
 }
 @container (max-width:640px) {
+  /* Leave the week controls and the floating add action available during undo. */
+  #treediary .nl-bar:has(.nl-note.up) .nl-logo strong {
+    display: none;
+  }
   #treediary .nl-note {
-    bottom: auto;
-    top: 72px;
-    box-shadow: 0 4px 15px #15392826;
-    z-index: 40;
-    padding: 10px 16px;
+    position: static;
+    transform: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 6px;
+    font-size: 13px;
+    padding: 2px 12px;
+    min-height: 40px;
+    border-radius: 12px;
+    box-shadow: none;
   }
-  #treediary .nl-note.up {
-    pointer-events: none;
+  #treediary .nl-note span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.4;
+    min-width: 0;
   }
-  #treediary .nl-note.up button {
-    pointer-events: auto;
+  #treediary .nl-note button {
+    margin: 0 -7px 0 0;
+    min-height: 40px;
+    min-width: 44px;
   }
   #treediary .nl-peak {
     min-height: 28px;

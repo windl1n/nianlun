@@ -293,6 +293,8 @@
 }
 #treediary .nl-note.up {
   opacity: 1;
+}
+#treediary .nl-note.up button {
   pointer-events: auto;
 }
 #treediary .nl-note button {

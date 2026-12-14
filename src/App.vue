@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { App as MobileApp } from '@capacitor/app'
-import { startDrive } from './ui/cloud'
+import { startSync, syncNotice } from './ui/cloud'
 import { Icon } from './ui/icons'
 import {
   initialize,
@@ -59,9 +59,6 @@ function simulate() {
   document.getElementById('treediary')!.toggleAttribute('data-sim', sim.value)
   document.querySelector('.nl-app')?.scrollTo(0, 0)
 }
-function add() {
-  quick((view.page === 'home' && view.focus) || undefined)
-}
 function reload() {
   location.reload()
 }
@@ -87,7 +84,7 @@ onMounted(async () => {
   const waiting = setTimeout(() => (slowStart.value = true), 12000)
   await initialize()
   clearTimeout(waiting)
-  if (ready.value) startDrive()
+  if (ready.value) startSync()
   document.addEventListener('scroll', onScroll, { passive: true, capture: true })
   if (native) {
     await MobileApp.addListener('backButton', () => {
@@ -131,22 +128,33 @@ onMounted(async () => {
             :data-act="'page:' + key"
             :class="{ sel: key === view.page }"
             :aria-current="view.page === key ? 'page' : undefined"
+            :title="key === 'settings' ? syncNotice : undefined"
+            :aria-description="key === 'settings' ? syncNotice : undefined"
             @click="navigate(key)"
           >
             <Icon :name="icon" /><span>{{ label }}</span>
           </button>
         </nav>
+        <div class="nl-note" :class="{ up: toast }" role="status" aria-live="polite">
+          <template v-if="toast">
+            <Icon name="circle-check" />
+            <span :title="toast.message">{{ toast.message }}</span>
+            <button v-if="toast.undo" data-act="undo" @click="toast.undo">撤销</button>
+          </template>
+        </div>
         <div class="nl-top-actions">
           <button v-if="!sim && !native" class="nl-sim" data-act="sim" @click="simulate">
             <Icon name="smartphone" />手机预览
           </button>
-          <button class="nl-pri nl-head-add" data-act="quick" @click="add">
+          <button class="nl-pri nl-head-add" data-act="quick" @click="quick()">
             <Icon name="plus" />记一笔
           </button>
           <button
             class="nl-cog"
             data-act="page:settings"
             aria-label="设置"
+            :title="syncNotice"
+            :aria-description="syncNotice"
             @click="navigate('settings')"
           >
             <Icon name="settings" />
@@ -158,7 +166,7 @@ onMounted(async () => {
         class="nl-fab"
         data-act="quick"
         aria-label="记一笔"
-        @click="add"
+        @click="quick()"
       >
         <Icon name="plus" />
       </button>
@@ -179,12 +187,6 @@ onMounted(async () => {
       <Ring v-else-if="view.page === 'ring'" />
       <Settings v-else />
     </main>
-    <div class="nl-note" :class="{ up: toast }" role="status" aria-live="polite">
-      <template v-if="toast"
-        ><Icon name="circle-check" /><span>{{ toast.message }}</span
-        ><button v-if="toast.undo" data-act="undo" @click="toast.undo">撤销</button></template
-      >
-    </div>
     <template v-if="modal">
       <Picker v-if="modal.type === 'pick'" :date="modal.date" :cat="modal.cat" />
       <EntryDialog v-else-if="modal.type === 'entry'" :a="modal.a" :date="modal.date" :old="modal.old" />

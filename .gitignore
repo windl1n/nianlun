@@ -1,4 +1,6 @@
 # Local dependencies and build outputs
+/result
+/result-*
 node_modules/
 dist/
 coverage/

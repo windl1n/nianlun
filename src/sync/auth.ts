@@ -1,10 +1,9 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { driveScope } from './drive'
+import { validGoogleId } from './googleId'
 import { SyncError } from './service'
 
 const native = Capacitor.isNativePlatform()
-const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
-export const configured = native || !!clientId
 const system = registerPlugin<{
   authorize(): Promise<{ token: string }>
   clear(): Promise<void>
@@ -30,15 +29,15 @@ interface Google {
   }
 }
 const sdk = () => (window as Window & { google?: Google }).google?.accounts?.oauth2
-export const hasSdk = () => native || !!sdk()
-export async function prepareGoogle(signal: AbortSignal) {
-  if (!configured) throw new SyncError('configuration')
+export const hasSdk = () => native || typeof sdk()?.initTokenClient === 'function'
+export async function prepareGoogle(clientId: string, signal: AbortSignal) {
+  if (!native && !validGoogleId(clientId)) throw new SyncError('configuration')
   if (hasSdk()) return
   if (signal.aborted) throw new SyncError('cancelled')
   await new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
     const cancel = () => finish(new SyncError('cancelled'))
-    const timer = setTimeout(() => finish(new SyncError('network')), 15000)
+    const timer = setTimeout(() => finish(new SyncError('google-script')), 15000)
     function finish(error?: Error) {
       clearTimeout(timer)
       signal.removeEventListener('abort', cancel)
@@ -50,9 +49,11 @@ export async function prepareGoogle(signal: AbortSignal) {
     }
     signal.addEventListener('abort', cancel, { once: true })
     script.async = true
+    if (location.origin.startsWith('http://localhost:'))
+      script.referrerPolicy = 'no-referrer-when-downgrade'
     script.src = 'https://accounts.google.com/gsi/client'
-    script.onload = () => finish(sdk() ? undefined : new SyncError('configuration'))
-    script.onerror = () => finish(new SyncError('network'))
+    script.onload = () => finish(hasSdk() ? undefined : new SyncError('google-script'))
+    script.onerror = () => finish(new SyncError('google-script'))
     document.head.append(script)
   })
 }
@@ -61,9 +62,8 @@ interface Grant {
   token: string
   expiresAt: number
 }
-// This function must run directly in the user gesture. No silent Google login,
-// refresh token or server-side secret is necessary.
-export async function authorize(signal: AbortSignal): Promise<Grant> {
+// Keep retries synchronous with the click if the first SDK load outlasted browser activation.
+export async function authorize(clientId: string, signal: AbortSignal): Promise<Grant> {
   if (signal.aborted) throw new SyncError('cancelled')
   if (native) {
     try {
@@ -87,10 +87,10 @@ export async function authorize(signal: AbortSignal): Promise<Grant> {
     }
   }
   const google = sdk()
-  if (!google || !clientId) throw new SyncError('configuration')
+  if (!google || !validGoogleId(clientId)) throw new SyncError('configuration')
   return new Promise<Grant>((resolve, reject) => {
     const cancel = () => finish(new SyncError('cancelled'))
-    const timer = setTimeout(cancel, 180_000)
+    const timer = setTimeout(() => finish(new SyncError('unavailable')), 180_000)
     function finish(result: Grant | SyncError) {
       clearTimeout(timer)
       signal.removeEventListener('abort', cancel)
@@ -105,7 +105,14 @@ export async function authorize(signal: AbortSignal): Promise<Grant> {
         include_granted_scopes: false,
         callback: (reply) => {
           if (reply.error || !reply.access_token || !reply.scope?.split(/\s+/).includes(driveScope)) {
-            finish(new SyncError(reply.error === 'invalid_client' ? 'configuration' : 'denied'))
+            const misconfigured = [
+              'invalid_client',
+              'unauthorized_client',
+              'origin_mismatch',
+              'redirect_uri_mismatch',
+              'invalid_scope',
+            ].includes(reply.error ?? '')
+            finish(new SyncError(misconfigured ? 'configuration' : 'denied'))
             return
           }
           const seconds = Number(reply.expires_in ?? 2700)

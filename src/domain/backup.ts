@@ -1,3 +1,4 @@
+import { sha256 as digest } from './hash'
 import { z } from './schema'
 import { validDate } from './calendar'
 import { Journal } from './journal'
@@ -66,11 +67,6 @@ function readJSON(text: string): unknown {
 
 // Detect accidental corruption, including a valid JSON number or note being
 // changed in transit. The checksum is public. It does not authenticate a writer.
-async function digest(text: string) {
-  const data = new TextEncoder().encode(text)
-  const hash = await crypto.subtle.digest('SHA-256', data)
-  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
-}
 export async function protectFile(text: string) {
   // The app emits compact JSON objects. Older format-2 readers ignore this
   // additional field. On insecure development origins retain the old format.

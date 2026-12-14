@@ -175,3 +175,29 @@ export async function saveSample(
   if (!avd && process.env.NIANLUN_SAMPLES === '1')
     await writeFile(test.info().outputPath('sample-' + name + '.json'), text)
 }
+
+export async function deviceContents(p: Page) {
+  return p.evaluate(async () => {
+    const names = await caches.keys()
+    const paths = (
+      await Promise.all(names.map(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url)))
+    ).flat()
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('nianlun-journal')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const contents = await Promise.all(
+      Array.from(
+        db.objectStoreNames,
+        (n) =>
+          new Promise((resolve) => {
+            const req = db.transaction(n).objectStore(n).getAll()
+            req.onsuccess = () => resolve(req.result)
+          }),
+      ),
+    )
+    db.close()
+    return JSON.stringify([paths, contents, localStorage, sessionStorage])
+  })
+}

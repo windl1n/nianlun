@@ -104,3 +104,23 @@ test('原型样本对照、跨字段搜索与全角英文字母', () => {
   expect(matches(' JAZZ 音乐 ', '音乐', 'Ｊａｚｚ Piano')).toBeTruthy()
   expect(matches('piano 弹', '音乐', 'jazz piano')).toBeFalsy()
 })
+
+test('流水关键词跨活动、分类、进度、日期与备注，月度补录只进入搜索结果', () => {
+  const db = new Journal(
+    fixture([
+      entry('before', { date: '2024-02-29', note: 'ＥＴＵＤＥ 练习' }),
+      entry('now', { note: 'Etude 2' }),
+      entry('t8', { a: 't', pos: 8, note: '上半集' }),
+      entry('month', { date: '2024-02', monthly: true, note: 'ETUDE', min: 40 }),
+    ]),
+  )
+  expect(db.searchEntries('音乐 etUde')).toMatchObject({ count: 3, minutes: 80 })
+  expect([...db.searchEntries('练琴 ２０２４－０２').groups.keys()]).toEqual(['2024-02-29', '2024-02'])
+  expect(db.searchEntries('2月29日 练习').minutes).toBe(20)
+  expect(db.searchEntries('2024年2月').minutes).toBe(60)
+  expect(db.searchEntries('2024/2/29').minutes).toBe(20)
+  expect(db.searchEntries('2024.2 补录').minutes).toBe(40)
+  expect(db.searchEntries('动画 第8集').count).toBe(1)
+  expect(db.searchEntries('补录').minutes).toBe(40)
+  expect(db.byDate.has('2024-02')).toBe(false)
+})

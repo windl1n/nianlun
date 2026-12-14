@@ -1,4 +1,4 @@
-// Optional integration test using archived 0.3.0 or 0.4.0 web assets.
+// Optional integration test using archived 0.3.0, 0.4.0 or 0.4.1 web assets.
 // Serve both real builds from the same transient origin without copying files.
 import { chromium, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -10,8 +10,8 @@ import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const previous = process.argv[2] || '.tools/previous03/dist'
 const previousVersion = process.argv[3] || '0.3.0'
-assert.ok(['0.3.0', '0.4.0'].includes(previousVersion), 'Unknown previous build')
-const mobile = previousVersion === '0.4.0'
+assert.ok(['0.3.0', '0.4.0', '0.4.1'].includes(previousVersion), 'Unknown previous build')
+const mobile = previousVersion !== '0.3.0'
 const previousDatabase = previousVersion === '0.3.0' ? 1 : 2
 const current = 'dist'
 for (const site of [previous, current])
@@ -73,7 +73,9 @@ try {
   await p.goto(url)
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
   assert.equal(await databaseVersion(), previousDatabase)
-  if (mobile) assert.ok((await buttonGap()) < 0, 'Expected the old overlapping button')
+  if (previousVersion === '0.4.0')
+    assert.ok((await buttonGap()) < 0, 'Expected the old overlapping button')
+  if (previousVersion === '0.4.1') await expect.poll(buttonGap).toBe(14)
   await act('quick').click()
   await p.locator('[name=name]').fill('练琴')
   await p.locator('dialog[open] [type=submit]').click()
@@ -96,11 +98,12 @@ try {
   assert.deepEqual(migrated.rows, old.rows)
   await act('page:home').click()
   await expect(amount).toHaveText('40')
-  if (mobile) assert.equal(await buttonGap(), 14)
+  // The transform finishes 60 ms after opacity, so wait for the resting position.
+  if (mobile) await expect.poll(buttonGap).toBe(14)
   await context.setOffline(true)
   await p.reload()
   await expect(amount).toHaveText('40')
-  if (mobile) assert.equal(await buttonGap(), 14)
+  if (mobile) await expect.poll(buttonGap).toBe(14)
   await p.locator('.nl-cell.chosen').click()
   await write('离线新笔')
   await p.reload()

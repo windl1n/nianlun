@@ -5,22 +5,24 @@ import type { Entry } from '../domain/model'
 import { journal, open } from '../ui/store'
 import { Icon } from '../ui/icons'
 import Chip from './Chip.vue'
-const props = defineProps<{ row: Entry; dated?: boolean }>()
+const props = defineProps<{ row: Entry; dated?: boolean; result?: boolean }>()
 const a = computed(() => journal.value.activity(props.row.a))
-const hint = computed(
-  () =>
-    props.row.note ||
-    (a.value.unit && props.row.pos != null
-      ? '第 ' + props.row.pos + ' ' + a.value.unit
-      : journal.value.category(a.value.cat).name),
-)
+const hint = computed(() => {
+  const position =
+    a.value.unit && props.row.pos != null ? '第 ' + props.row.pos + ' ' + a.value.unit : ''
+  const category = journal.value.category(a.value.cat).name
+  if (props.result) return [category, position, props.row.note].filter(Boolean).join(' · ')
+  return props.row.note || position || category
+})
 </script>
 <template>
   <button
     type="button"
     class="nl-entry"
+    :class="{ 'nl-search-result': result }"
     :data-act="'edit:' + row.id"
     :aria-label="'编辑 ' + a.name + ' ' + fmt(row.min)"
+    :aria-description="hint"
     @click="open({ type: row.monthly ? 'history' : 'entry', a: a.id, old: row })"
   >
     <Chip :item="a" />

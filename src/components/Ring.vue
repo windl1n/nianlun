@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showDatePicker } from '../ui/datePicker'
 import { onMounted, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { normalizeDay, yearN, monthN, dayN, plus, validDate } from '../domain/calendar'
 import { type Key, type Stats } from '../domain/model'
@@ -91,9 +92,7 @@ function change(e: Event) {
 function click(e: MouseEvent) {
   const t = e.target as HTMLElement
   if (t.matches('.ring-date input')) {
-    try {
-      ;(t as HTMLInputElement).showPicker?.()
-    } catch {}
+    showDatePicker(e)
     return
   }
   const jump =

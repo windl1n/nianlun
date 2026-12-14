@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { createServer } from 'node:http'
 import { listenLocal } from './serve.mjs'
 import { expect } from '@playwright/test'
+import { nianlunWebClientId } from '../../src/sync/googleId.ts'
 const driveScope = 'https://www.googleapis.com/auth/drive.appdata'
 
 interface StoredFile {
@@ -19,6 +20,8 @@ export class GoogleMock {
   failAfterWrite = false
   badData = false
   consent = true
+  brokenScript = false
+  blockPopup = false
   writes = 0
   errors: string[] = []
   readonly token = 'in-memory-test-grant'
@@ -71,7 +74,8 @@ export class GoogleMock {
   // Service Workers may bypass browser protocol routing. Keep the SDK,
   // preflight requests and Drive traffic on a second loopback origin. The
   // test app's CSP blocks external scripts and connections independently.
-  async intercept(p: Page) {
+  async intercept(p: Page, s3Origin?: string) {
+    if (s3Origin) expect(s3Origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
     const server = createServer(async (req, res) => {
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Access-Control-Allow-Origin', '*')
@@ -83,10 +87,16 @@ export class GoogleMock {
       }
       if (req.url === '/gsi/client') {
         this.calls.push('sdk')
-        res.writeHead(200, { 'Content-Type': 'text/javascript' })
-          .end(`window.google={accounts:{oauth2:{initTokenClient(c){
-      if(c.scope!=='${driveScope}'||c.include_granted_scopes!==false||!c.client_id.startsWith('7777-'))throw Error('Unexpected OAuth config')
+        if (this.brokenScript) {
+          res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.google={}')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(`let blockPopup=${this.blockPopup}
+      window.google={accounts:{oauth2:{initTokenClient(c){
+      if(c.scope!=='${driveScope}'||c.include_granted_scopes!==false||(!c.client_id.startsWith('7777-')&&c.client_id!=='${nianlunWebClientId}'))throw Error('Unexpected OAuth config')
       return {requestAccessToken(q){
+        if(blockPopup){blockPopup=false;c.error_callback({type:'popup_failed_to_open'});return}
+        if(c.client_id.startsWith('7777-other')){c.callback({error:'origin_mismatch'});return}
         if(q.prompt!=='select_account')throw Error('Expected account choice')
         if(!${this.consent}){c.error_callback({type:'popup_closed'});return}
         c.callback({access_token:'${this.token}',scope:c.scope,expires_in:${this.ttl}})
@@ -123,25 +133,28 @@ export class GoogleMock {
       server.close()
       server.closeAllConnections()
     })
-    await p.addInitScript((host) => {
-      const el = HTMLScriptElement.prototype
-      const src = Object.getOwnPropertyDescriptor(el, 'src')!
-      Object.defineProperty(el, 'src', {
-        ...src,
-        set(value: string) {
-          if (value === 'https://accounts.google.com/gsi/client') value = host + '/gsi/client'
-          return src.set!.call(this, value)
-        },
-      })
-      const send = window.fetch.bind(window)
-      window.fetch = (input, init) => {
-        const url = new URL(input instanceof Request ? input.url : input, location.href)
-        if (url.origin === location.origin) return send(input, init)
-        if (url.origin !== 'https://www.googleapis.com' || typeof input !== 'string')
-          throw new Error('Unexpected external fetch')
-        return send(host + url.pathname + url.search, init)
-      }
-    }, host)
+    await p.addInitScript(
+      ({ host, s3Origin }) => {
+        const el = HTMLScriptElement.prototype
+        const src = Object.getOwnPropertyDescriptor(el, 'src')!
+        Object.defineProperty(el, 'src', {
+          ...src,
+          set(value: string) {
+            if (value === 'https://accounts.google.com/gsi/client') value = host + '/gsi/client'
+            return src.set!.call(this, value)
+          },
+        })
+        const send = window.fetch.bind(window)
+        window.fetch = (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : input, location.href)
+          if (url.origin === location.origin || url.origin === s3Origin) return send(input, init)
+          if (url.origin !== 'https://www.googleapis.com' || typeof input !== 'string')
+            throw new Error('Unexpected external fetch')
+          return send(host + url.pathname + url.search, init)
+        }
+      },
+      { host, s3Origin },
+    )
     p.on('request', (r) => {
       if (/^https:\/\/(accounts\.google|www\.googleapis)\.com\//.test(r.url()))
         this.errors.push('Unexpected external request')

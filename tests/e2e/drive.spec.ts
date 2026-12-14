@@ -1,44 +1,65 @@
-import { test, expect, nav, act, dialog, submit, restoreJSON, record, file, sum, demo } from './fixtures'
+import {
+  test,
+  expect,
+  nav,
+  act,
+  dialog,
+  submit,
+  restoreJSON,
+  record,
+  file,
+  sum,
+  demo,
+  deviceContents,
+} from './fixtures'
 import { GoogleMock } from './mockGoogle'
 import { entry, fixture } from '../fixtures'
 import { exportFile } from '../../src/domain/backup'
+import { nianlunWebClientId } from '../../src/sync/googleId'
 import { listenLocal, staticSite } from './serve.mjs'
 import { execFile } from 'node:child_process'
+import { createServer } from 'node:http'
 import { promisify } from 'node:util'
 import type { Page } from '@playwright/test'
 
 test.describe.configure({ mode: 'default', timeout: 55000 })
-let site: ReturnType<typeof staticSite>, url: string
+let url: string, defaultUrl: string
+const sites: ReturnType<typeof staticSite>[] = []
 
-test.beforeAll(async ({}, info) => {
+async function buildSite(root: string, id: string) {
   // Each worker owns its output directory. No test writes to shared dist/.
-  const root = info.outputPath('oauth-web')
   await promisify(execFile)(
     process.execPath,
     ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', root],
     {
       env: {
         ...process.env,
-        VITE_GOOGLE_CLIENT_ID: '7777-integration.apps.googleusercontent.com',
+        VITE_GOOGLE_CLIENT_ID: id,
         NIANLUN_BASE: '/nianlun/',
       },
     },
   )
-  site = staticSite(root, '/nianlun/', true)
-  const urlBase = await listenLocal(site)
-  url = urlBase + '/nianlun/'
+  const site = staticSite(root, '/nianlun/', true)
+  sites.push(site)
+  return (await listenLocal(site)) + '/nianlun/'
+}
+test.beforeAll(async ({}, info) => {
+  url = await buildSite(info.outputPath('oauth-web'), '7777-integration.apps.googleusercontent.com')
+  defaultUrl = await buildSite(info.outputPath('default-web'), '')
 })
 test.afterAll(() => {
-  site?.closeAllConnections()
-  site?.close()
+  for (const site of sites) {
+    site.closeAllConnections()
+    site.close()
+  }
 })
 const panel = (p: Page) => p.locator('.nl-drive')
 const stage = (p: Page, s: string) => expect(panel(p)).toHaveAttribute('data-stage', s)
 const driveAction = (p: Page, key: string) => act(p, 'drive:' + key).click()
-async function start(p: Page, cloud: GoogleMock, fill = true) {
-  await cloud.intercept(p)
+async function start(p: Page, cloud: GoogleMock, fill = true, target = url, s3Origin?: string) {
+  await cloud.intercept(p, s3Origin)
   await p.clock.install({ time: new Date('2026-12-13T15:00:00+08:00') })
-  const response = await p.goto(url)
+  const response = await p.goto(target)
   expect(response?.headers()['content-security-policy']).toContain(
     "connect-src 'self' http://127.0.0.1:*",
   )
@@ -47,12 +68,7 @@ async function start(p: Page, cloud: GoogleMock, fill = true) {
   await nav(p, 'settings')
 }
 async function grant(p: Page) {
-  const authorize = act(p, 'drive:authorize')
-  if ((await authorize.innerText()) === '准备授权') {
-    await authorize.click()
-    await expect(authorize).not.toHaveText('准备授权')
-  }
-  await authorize.click()
+  await driveAction(p, 'authorize')
 }
 async function confirm(p: Page, state = 'done') {
   await stage(p, 'confirm')
@@ -106,29 +122,7 @@ test('不主动关联不访问 Google，授权可取消、需确认，断开及�
   const text = await file(p)
   expect(text).not.toContain(cloud.token)
   expect(text).not.toContain('tester@example.test')
-  const stored = await p.evaluate(async () => {
-    const names = await caches.keys()
-    const paths = (
-      await Promise.all(names.map(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url)))
-    ).flat()
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open('nianlun-journal')
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
-    const contents = await Promise.all(
-      Array.from(
-        db.objectStoreNames,
-        (n) =>
-          new Promise((resolve) => {
-            const req = db.transaction(n).objectStore(n).getAll()
-            req.onsuccess = () => resolve(req.result)
-          }),
-      ),
-    )
-    db.close()
-    return JSON.stringify([paths, contents, localStorage, sessionStorage])
-  })
+  const stored = await deviceContents(p)
   expect(stored).not.toMatch(/googleapis\.com|accounts\.google|tester@example|in-memory-test-grant/)
   await unlink(p)
   const before = cloud.calls.length
@@ -237,6 +231,8 @@ test(
     expect(cloud.writes).toBe(1)
     await change(p, '前台自动同步')
     await nav(p, 'settings')
+    await expect(panel(p)).toContainText('有本地修改待同步')
+    await expect(panel(p)).not.toContainText('两端已知的修改都已合并')
     await p.clock.fastForward(4500)
     await expect.poll(() => cloud.writes).toBe(2)
     await stage(p, 'done')
@@ -244,9 +240,11 @@ test(
     await sync(p, 'error')
     await expect(panel(p)).toContainText('授权已过期')
     await change(p, '本地继续记录')
+    await expect(act(p, 'page:settings')).toHaveAttribute('aria-description', /有修改尚未同步/)
     cloud.status = 200
     await nav(p, 'settings')
     await link(p)
+    await expect(act(p, 'page:settings')).not.toHaveAttribute('aria-description')
     await p.clock.fastForward(3_600_000)
     await expect(panel(p)).toContainText('授权已过期')
     const before = cloud.calls.length
@@ -286,4 +284,200 @@ test('收到损坏文件时不保存也不上传，授权窗口关闭可继续�
     await b.close()
   }
   expect(cloud.errors).toEqual([])
+})
+
+test('网页内置客户端，首次点击直接授权，弹窗被拦截后可重试', async ({ page: p }) => {
+  const cloud = new GoogleMock()
+  await start(p, cloud, false, defaultUrl)
+  await expect(act(p, 'drive:authorize')).toHaveText('连接 Google Drive')
+  await expect(p.locator('#google-client-id')).toHaveCount(0)
+  expect(cloud.calls).toEqual([])
+  await grant(p)
+  await stage(p, 'confirm')
+  expect(cloud.calls).toEqual(['sdk', 'GET /drive/v3/about'])
+  expect(cloud.files.size).toBe(0)
+  await driveAction(p, 'cancel')
+  cloud.blockPopup = true
+  await p.reload()
+  await grant(p)
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('弹出窗口')
+  await grant(p)
+  await stage(p, 'confirm')
+  expect(cloud.calls).toEqual(['sdk', 'GET /drive/v3/about', 'sdk', 'GET /drive/v3/about'])
+  expect(cloud.errors).toEqual([])
+})
+
+test('自定义客户端可修复来源错误和组件加载失败，重开仍可授权并可恢复默认值', async ({ page: p }) => {
+  const cloud = new GoogleMock()
+  await p.setViewportSize({ width: 320, height: 650 })
+  await start(p, cloud, true, defaultUrl)
+  await act(p, 'sync:jump').click()
+  await expect(p).toHaveURL(/#\/settings\/sync$/)
+  await p.reload()
+  await expect(panel(p)).toBeFocused()
+  await expect(act(p, 'drive:authorize')).toBeInViewport()
+  expect(cloud.calls).toHaveLength(0)
+  await driveAction(p, 'setup')
+  const input = p.locator('#google-client-id')
+  await expect(input).toHaveValue(nianlunWebClientId)
+  await expect(panel(p)).toContainText(new URL(defaultUrl).origin)
+  await expect(panel(p).getByText('启用 Drive API')).toHaveAttribute('href', /drive\.googleapis\.com$/)
+  await expect(panel(p).getByText('创建 Web 应用客户端')).toHaveAttribute('href', /auth\/clients$/)
+  await input.fill('   ')
+  await driveAction(p, 'save-id')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await input.fill('not-a-public-client')
+  await driveAction(p, 'save-id')
+  await expect(panel(p).getByRole('alert')).toContainText('不要输入客户端密钥')
+  expect(await p.evaluate(() => JSON.stringify(localStorage))).not.toContain('not-a-public-client')
+  await input.fill('7777-other.apps.googleusercontent.com')
+  await driveAction(p, 'save-id')
+  expect(cloud.calls).toEqual([])
+  cloud.brokenScript = true
+  await driveAction(p, 'authorize')
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('accounts.google.com')
+  cloud.brokenScript = false
+  await grant(p)
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('JavaScript 来源 ' + new URL(defaultUrl).origin)
+  expect(cloud.calls).toEqual(['sdk', 'sdk'])
+  await driveAction(p, 'setup')
+  await input.fill(' 7777-local.apps.googleusercontent.com ')
+  await driveAction(p, 'save-id')
+  await grant(p)
+  await stage(p, 'confirm')
+  const [backup] = await Promise.all([p.waitForEvent('download'), act(p, 'sync:backup').click()])
+  expect(backup.suggestedFilename()).toMatch(/^年轮备份-.*\.json$/)
+  await stage(p, 'confirm')
+  expect(cloud.files.size).toBe(0)
+  await confirm(p)
+  expect(cloud.files.size).toBe(1)
+  expect(await file(p)).not.toContain('7777-local')
+  const calls = cloud.calls.length
+  await p.reload()
+  await expect(panel(p)).toContainText('需要重新授权')
+  await expect(act(p, 'page:settings')).toHaveAttribute('aria-description', /重新连接 Google Drive/)
+  expect(cloud.calls).toHaveLength(calls)
+  await link(p)
+  expect(cloud.writes).toBe(1)
+  await unlink(p)
+  await driveAction(p, 'setup')
+  await expect(input).toHaveValue('7777-local.apps.googleusercontent.com')
+  await p.getByRole('button', { name: '恢复默认' }).click()
+  await p.reload()
+  await driveAction(p, 'setup')
+  await expect(input).toHaveValue(nianlunWebClientId)
+  expect(cloud.errors).toEqual([])
+})
+
+test('切换同步服务需确认，页面提供的跨域规则允许 S3 条件写入，旧服务保持断开', async ({ page: p }) => {
+  const drive = new GoogleMock()
+  const problems: string[] = []
+  let rule: { AllowedOrigins: string[]; AllowedHeaders: string[]; AllowedMethods: string[] }
+  let key = '',
+    text = '',
+    requests = 0,
+    version = 0
+  const s3 = createServer(async (req, res) => {
+    requests++
+    if (!rule || req.headers.origin !== rule.AllowedOrigins[0]) {
+      problems.push('unexpected origin')
+      return res.writeHead(403).end()
+    }
+    res.setHeader('Access-Control-Allow-Origin', rule.AllowedOrigins[0])
+    if (req.method === 'OPTIONS') {
+      const requested = String(req.headers['access-control-request-headers']).split(/,\s*/)
+      const allowed = rule.AllowedHeaders.map((h) => h.toLowerCase())
+      for (const header of requested)
+        if (!allowed.includes(header) && !(allowed.includes('x-amz-*') && header.startsWith('x-amz-')))
+          problems.push('missing CORS header ' + header)
+      res.setHeader('Access-Control-Allow-Headers', requested.join(','))
+      res.setHeader('Access-Control-Allow-Methods', rule.AllowedMethods.join(','))
+      return res.writeHead(204).end()
+    }
+    if (
+      !req.headers.authorization?.startsWith('AWS4-HMAC-SHA256 Credential=s3-test-id/') ||
+      req.headers['x-amz-security-token'] !== 's3-test-session'
+    )
+      problems.push('unexpected credentials')
+    if (req.method === 'GET' && req.url?.startsWith('/notes/?')) {
+      const item = key
+        ? '<Contents><Key>' +
+          key +
+          '</Key><ETag>"rev-' +
+          version +
+          '"</ETag><Size>' +
+          Buffer.byteLength(text) +
+          '</Size></Contents>'
+        : ''
+      return res.end(
+        '<ListBucketResult><Name>notes</Name><Prefix>nianlun/nianlun-v</Prefix><IsTruncated>false</IsTruncated>' +
+          item +
+          '</ListBucketResult>',
+      )
+    }
+    if (req.method === 'GET' && req.url === '/notes/' + key) return res.end(text)
+    if (req.method !== 'PUT' || !/^\/notes\/nianlun\/nianlun-v2-[a-f0-9]{32}\.json$/.test(req.url!)) {
+      problems.push('unexpected request')
+      return res.writeHead(400).end()
+    }
+    if (key ? req.headers['if-match'] !== '"rev-' + version + '"' : req.headers['if-none-match'] !== '*')
+      problems.push('missing condition')
+    key = req.url!.slice('/notes/'.length)
+    const chunks = []
+    for await (const part of req) chunks.push(part)
+    text = Buffer.concat(chunks).toString('utf8')
+    version++
+    res.end()
+  })
+  const endpoint = await listenLocal(s3)
+  try {
+    await start(p, drive, true, url, endpoint)
+    await link(p)
+    await unlink(p)
+    const calls = drive.calls.length
+    await act(p, 'sync:s3').click()
+    rule = JSON.parse((await p.locator('.nl-s3-setup pre').textContent())!)[0]
+    await p.locator('#s3-endpoint').fill(endpoint)
+    await p.locator('#s3-bucket').fill('notes')
+    await p.locator('#s3-access-key').fill('s3-test-id')
+    await p.locator('#s3-secret-key').fill('s3-test-secret')
+    await p.locator('#s3-session-token').fill('s3-test-session')
+    await p.locator('.nl-s3-remember input').uncheck()
+    await act(p, 's3:connect').click()
+    await stage(p, 'confirm')
+    await expect(panel(p)).toContainText('之前合并的记录也会同步到新位置')
+    expect(version).toBe(0)
+    await driveAction(p, 'confirm')
+    await stage(p, 'done')
+    expect(text).toContain('音阶')
+    expect(JSON.parse(text)).toHaveProperty('s3')
+    expect(text).not.toContain(drive.token)
+    expect(text).not.toContain('s3-test-')
+    await change(p, '从私有桶合并')
+    await sync(p)
+    expect(version).toBe(2)
+    expect(text).toContain('从私有桶合并')
+    expect(drive.calls).toHaveLength(calls)
+    await unlink(p)
+    const count = requests
+    await expect(p.locator('#s3-endpoint')).toHaveValue('')
+    await act(p, 'sync:drive').click()
+    await grant(p)
+    await stage(p, 'confirm')
+    await expect(panel(p)).toContainText('之前合并的记录也会同步到新位置')
+    await confirm(p)
+    const driveText = Array.from(drive.files.values())[0].data
+    expect(driveText).toContain('从私有桶合并')
+    expect(driveText).not.toContain('s3-test-')
+    expect(JSON.parse(driveText)).not.toHaveProperty('s3')
+    expect(requests).toBe(count)
+    expect(drive.errors).toEqual([])
+    expect(problems).toEqual([])
+  } finally {
+    s3.closeAllConnections()
+    s3.close()
+  }
 })

@@ -1,6 +1,24 @@
 #treediary .nl-drive {
   overflow-wrap: anywhere;
 }
+#treediary .nl-cog {
+  position: relative;
+}
+#treediary [data-act='page:settings'][aria-description]::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 17px);
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flame);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+#treediary .nl-drive .nl-cloud-account {
+  color: var(--ink);
+  user-select: text;
+}
 #treediary .nl-drive .nl-cloud-title {
   display: flex;
   align-items: center;
@@ -95,4 +113,179 @@
   font-size: 12px;
   color: var(--sub);
   margin-bottom: 3px;
+}
+#treediary .nl-cloud-head,
+#treediary .nl-setup-actions,
+#treediary .nl-s3-remember,
+#treediary .nl-origin,
+#treediary .nl-data-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#treediary .nl-cloud-head {
+  margin-bottom: 14px;
+}
+#treediary .nl-cloud-head h2 {
+  margin-bottom: 0;
+}
+#treediary .nl-cloud-head .nl-seg button {
+  min-width: 82px;
+  padding: 8px 18px;
+}
+#treediary .nl-cloud-head .nl-seg button.on {
+  background: var(--solid);
+  color: var(--stext);
+}
+#treediary .nl-cloud-confirm,
+#treediary .nl-drive-msg,
+#treediary .nl-cloud-setup {
+  scroll-margin-block: 84px calc(20px + var(--nav-height, 0px));
+}
+#treediary .nl-cloud-setup {
+  background: var(--tint-bg);
+  padding: 18px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+#treediary .nl-cloud-setup a {
+  color: var(--forest);
+  text-underline-offset: 3px;
+}
+#treediary .nl-origin {
+  padding: 8px 12px;
+  background: var(--paper);
+  margin-bottom: 14px;
+  border-radius: 10px;
+}
+#treediary .nl-cloud-setup code {
+  user-select: text;
+  color: var(--ink);
+}
+#treediary .nl-cloud-setup .nl-field {
+  min-width: 0;
+  color: var(--ink);
+  gap: 5px;
+}
+#treediary .nl-cloud-setup .nl-field input,
+#treediary .nl-cloud-setup .nl-field select {
+  width: 100%;
+  font-size: 16px;
+  height: 44px;
+}
+#treediary .nl-cloud-setup .nl-field input::placeholder {
+  font-size: 14px;
+}
+#treediary .nl-cloud-setup [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+#treediary .nl-cloud-setup small[role='alert'] {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#treediary .nl-s3-setup pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  border-radius: 10px;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 12px/1.5 monospace;
+}
+#treediary .nl-cloud-setup p {
+  font-size: 13px;
+}
+#treediary .nl-cloud-setup .nl-field + p,
+#treediary .nl-cloud-setup details p {
+  margin-top: 8px;
+}
+#treediary .nl-cloud-setup fieldset {
+  border: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  min-width: 0;
+}
+#treediary .nl-cloud-setup legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+#treediary .nl-s3-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#treediary .nl-s3-fields .nl-span {
+  grid-column: 1 / -1;
+}
+#treediary .nl-s3-remember {
+  margin-top: 10px;
+}
+#treediary .nl-setup-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+  gap: 18px;
+}
+#treediary .nl-s3-setup summary {
+  cursor: pointer;
+  color: var(--forest);
+  font-size: 13px;
+  padding: 5px 0;
+}
+#treediary .nl-cloud-foot {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+#treediary .nl-cloud-foot details {
+  margin-right: auto;
+}
+#treediary .nl-drive,
+#treediary #nl-backup {
+  scroll-margin-top: 88px;
+}
+@container (max-width: 600px) {
+  #treediary .nl-s3-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #treediary .nl-cloud-setup {
+    padding: 14px;
+  }
+  #treediary .nl-cloud-head .nl-seg button {
+    min-width: 60px;
+    padding: 8px 10px;
+  }
+  #treediary .nl-cloud-setup .nl-pri {
+    min-height: 44px;
+  }
+  #treediary .nl-s3-setup .nl-pri {
+    flex: 1;
+  }
+  #treediary .nl-data-links .nl-link {
+    font-size: 13px;
+  }
+  #treediary .nl-cloud-confirm .nl-formrow button {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+@container (max-width: 365px) {
+  #treediary .nl-drive .nl-setting > div {
+    flex-basis: 100%;
+  }
+  #treediary .nl-drive .nl-setting button {
+    width: 100%;
+  }
+  #treediary .nl-cloud-head .nl-seg {
+    width: 100%;
+  }
+  #treediary .nl-cloud-head .nl-seg button {
+    flex: 1;
+  }
 }

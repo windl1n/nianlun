@@ -5,6 +5,7 @@ import { fmt } from '../domain/journal'
 import { labelDate, monday, nextOrder, validDate } from '../domain/calendar'
 import { put, remove } from '../storage/repository'
 import { journal, today, view, checkDay, ask, save, close, busy, failure } from '../ui/store'
+import { showDatePicker } from '../ui/datePicker'
 import { Icon } from '../ui/icons'
 import Chip from './Chip.vue'
 import Sheet from './Sheet.vue'
@@ -40,13 +41,6 @@ watch(day, (d) => {
 function pick(e: Event) {
   const el = e.target as HTMLInputElement
   if (el.validity.valid) explicit.value = el.value
-}
-function picker(e: Event) {
-  try {
-    ;(e.target as HTMLInputElement).showPicker?.()
-  } catch {
-    /* native picker handles tap */
-  }
 }
 function erase() {
   if (!old) return
@@ -90,7 +84,10 @@ function submit(copy = false) {
   <Sheet class="nl-record" :title="a.name" @submit="submit()">
     <template #icon><Chip :item="a" /></template>
     <div class="nl-meta-row">
-      <span>{{ old ? '编辑记录' : '新增记录' }} · {{ db.category(a.cat).name }}</span>
+      <span
+        >{{ old ? '编辑记录' : day === today ? '新增记录' : '补记' }} ·
+        {{ db.category(a.cat).name }}</span
+      >
       <label class="nl-date-pick"
         ><Icon name="calendar-days" /><span>{{ labelDate(day, today) }}</span
         ><Icon name="chevron-down" />
@@ -104,7 +101,7 @@ function submit(copy = false) {
           :max="today"
           @input="pick"
           @change="pick"
-          @click="picker"
+          @click="showDatePicker"
         />
       </label>
     </div>

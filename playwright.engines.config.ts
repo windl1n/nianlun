@@ -11,7 +11,12 @@ export default defineConfig({
   use: { ...standard.use, launchOptions: {} },
   projects: [
     { name: 'firefox', use: { browserName: 'firefox' } },
-    { name: 'webkit', use: { browserName: 'webkit' } },
+    {
+      name: 'webkit',
+      // Parallel WebKit processes intermittently lost the test channel on NixOS.
+      workers: process.platform === 'linux' ? 1 : 2,
+      use: { browserName: 'webkit' },
+    },
   ],
   // Touch gestures and safe-area overrides use Chromium's debugging protocol.
   grepInvert: /滚轮触摸|移动触摸/,

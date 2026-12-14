@@ -1,3 +1,4 @@
+import { md, monthN, yearN } from './calendar'
 import {
   defaults,
   currentRound,
@@ -23,6 +24,11 @@ export function sum<T>(list: readonly T[], fn: (x: T) => number) {
 export const statusText = { active: '进行中', pause: '已暂停', done: '已完成' }
 export const phaseIcon = { active: 'circle-dot', pause: 'circle-pause', done: 'circle-check' }
 export const normalized = (s: string) => s.normalize('NFKC').trim().toLowerCase()
+function dateTerm(word: string) {
+  const parts = /^(\d{4})[./-](\d{1,2})(?:[./-](\d{1,2}))?$/.exec(word)
+  if (!parts) return
+  return parts[1] + '-' + parts[2].padStart(2, '0') + (parts[3] ? '-' + parts[3].padStart(2, '0') : '')
+}
 export function matches(query: string, ...fields: string[]) {
   const haystack = normalized(fields.join(' '))
   return normalized(query)
@@ -50,6 +56,7 @@ export class Journal {
   readonly activities: Activity[] = []
   readonly combos: Combo[] = []
   readonly entries: Entry[] = []
+  private entryIndex?: string[]
   readonly corrections: Correction[] = []
   readonly cats = new Map<string, Category>()
   readonly acts = new Map<string, Activity>()
@@ -126,6 +133,37 @@ export class Journal {
   actual = (r: Entry, weighted = false) =>
     weighted && this.activity(r.a).eff ? num(r.min * r.eff) : r.min
   minutes = (rs: readonly Entry[], weighted = false) => sum(rs, (r) => this.actual(r, weighted))
+  // A search spans the full journal, including month-only supplements. The
+  // ordinary daily index deliberately excludes those rows.
+  searchEntries(query: string) {
+    const terms = normalized(query)
+      .split(/\s+/)
+      .map((word) => ({ word, date: dateTerm(word) }))
+    // Build once per immutable journal, only when a search is actually made.
+    const index = (this.entryIndex ??= this.entries.map((entry) => {
+      const activity = this.activity(entry.a)
+      const date =
+        yearN(entry.date) + '年' + (entry.monthly ? monthN(entry.date) + '月 月度补录' : md(entry.date))
+      const position = entry.pos === null ? '' : '第' + entry.pos + activity.unit
+      return normalized(
+        [activity.name, this.category(activity.cat).name, entry.note, entry.date, date, position].join(
+          ' ',
+        ),
+      )
+    }))
+    const groups = new Map<string, Entry[]>()
+    let count = 0
+    let minutes = 0
+    for (const [i, entry] of this.entries.entries()) {
+      const text = index[i]
+      if (!terms.every(({ word, date }) => text.includes(word) || (date && text.includes(date))))
+        continue
+      pushGroup(groups, entry.date, entry)
+      count++
+      minutes += entry.min
+    }
+    return { groups, count, minutes }
+  }
   selected = (scope?: Scope) =>
     !scope
       ? this.activities

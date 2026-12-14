@@ -1,13 +1,19 @@
 import { type Key, type Rows } from '../domain/model'
-import { Conflict, type Repository, type Snapshot } from '../storage/repository'
+import { Conflict, type Provider, type Repository, type Snapshot } from '../storage/repository'
 import { delta, planMerge, resolveMerge, type Plan } from './merge'
 
+export type { Provider }
+export interface Account {
+  readonly owner: string
+  readonly label: string
+}
 export interface Replica {
   actor: string
   fileId: string
   rows: Rows
 }
 export interface Cloud {
+  readonly provider: Provider
   readonly owner: string
   read(signal: AbortSignal): Promise<Replica[]>
   write(actor: string, fileId: string | undefined, rows: Rows, signal: AbortSignal): Promise<void>
@@ -24,6 +30,11 @@ export type Problem =
   | 'cancelled'
   | 'configuration'
   | 'unavailable'
+  | 'insecure'
+  | 'google-script'
+  | 's3-signature'
+  | 's3-clock'
+  | 's3-bucket'
 export class SyncError extends Error {
   constructor(readonly code: Problem) {
     super(code)
@@ -41,13 +52,29 @@ export interface Complete {
   updated: number
   renamed: string[]
 }
-export function ensureOwner(base: Snapshot, owner: string) {
-  if (!owner || (base.head.owner && base.head.owner !== owner)) throw new SyncError('wrong-account')
+function binding(base: Snapshot, provider: Provider) {
+  return provider === 's3' ? base.head.s3Owner : base.head.owner
 }
-export async function link(repo: Repository, base: Snapshot, owner: string) {
-  ensureOwner(base, owner)
+export function ensureOwner(base: Snapshot, owner: string, provider: Provider = 'drive') {
+  const bound = binding(base, provider)
+  if (base.head.linked && (base.head.provider ?? 'drive') !== provider) throw new SyncError('busy')
+  if (!owner || (bound && bound !== owner)) throw new SyncError('wrong-account')
+}
+export async function link(
+  repo: Repository,
+  base: Snapshot,
+  owner: string,
+  provider: Provider = 'drive',
+) {
+  ensureOwner(base, owner, provider)
   if (base.head.linked) return base
-  return repo.reconcile(base, [], { owner, linked: true })
+  return repo.reconcile(base, [], {
+    ...(provider === 's3' ? { s3Owner: owner } : { owner }),
+    provider,
+    linked: true,
+    lastSync: null,
+    syncedRevision: 0,
+  })
 }
 export async function unlink(repo: Repository, base: Snapshot) {
   return repo.reconcile(base, [], { linked: false })
@@ -71,7 +98,11 @@ export async function synchronize(
   const base = await repo.driver.read()
   ensureActive(signal)
   if (!base.head.linked) throw new SyncError('unlinked')
-  if (base.head.owner !== cloud.owner) throw new SyncError('wrong-account')
+  if (
+    (base.head.provider ?? 'drive') !== cloud.provider ||
+    binding(base, cloud.provider) !== cloud.owner
+  )
+    throw new SyncError('wrong-account')
   const replicas = await cloud.read(signal)
   ensureActive(signal)
   const plan = planMerge(

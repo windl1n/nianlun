@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { md, weekd } from '../domain/calendar'
+import { md, weekd, yearN } from '../domain/calendar'
 import { fmt, matches } from '../domain/journal'
 import { journal, open, today } from '../ui/store'
 import Sheet from './Sheet.vue'
@@ -19,7 +19,8 @@ const visible = computed(() =>
 <template>
   <Sheet class="picker" :title="cat ? '记一笔 · ' + journal.category(cat).name : '记一笔'">
     <div class="nl-picker-caption">
-      {{ day === today ? '今天 · ' : '' }}{{ md(day) }} {{ weekd(day) }}
+      {{ day === today ? '今天 · ' : yearN(day) !== yearN(today) ? yearN(day) + '年' : '' }}{{ md(day) }}
+      {{ weekd(day) }}
     </div>
     <div v-if="choices.length > 8" class="nl-activity-search">
       <Icon name="search" /><input

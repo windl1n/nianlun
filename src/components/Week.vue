@@ -1,8 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { md, dayN, weekDays, monday, monthN, yearN, plus, cnMonth } from '../domain/calendar'
+import {
+  md,
+  dayN,
+  weekDays,
+  monday,
+  monthN,
+  yearN,
+  plus,
+  cnMonth,
+  dayInWeek,
+  validDate,
+} from '../domain/calendar'
 import { fmt } from '../domain/journal'
 import { today, view, open, quick, journal, updatePrefs, busy } from '../ui/store'
+import { showDatePicker } from '../ui/datePicker'
 import { Icon } from '../ui/icons'
 import type { Activity } from '../domain/model'
 import Chip from './Chip.vue'
@@ -11,8 +23,7 @@ const current = computed(() => view.week === monday(today.value))
 const title = computed(() => {
   const ws = view.week,
     we = week.value[6]
-  if (yearN(ws) !== yearN(we))
-    return yearN(ws) + '年 ' + monthN(ws) + '–' + yearN(we) + '年 ' + monthN(we) + '月'
+  if (yearN(ws) !== yearN(we)) return yearN(ws) + '年12月–' + yearN(we) + '年1月'
   return monthN(ws) === monthN(we)
     ? cnMonth(ws)
     : yearN(ws) + '年 ' + monthN(ws) + '–' + monthN(we) + '月'
@@ -68,6 +79,16 @@ const matrix = computed(() => {
   } else for (const a of db.activities.filter(shown)) row(a)
   return { rows, totals, total: totals.reduce((a, b) => a + b) }
 })
+const selectedDay = computed(() => view.focus || dayInWeek(view.week, today.value))
+function jump(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (!validDate(input.value) || input.value > today.value) {
+    input.value = selectedDay.value
+    return
+  }
+  view.week = monday(input.value)
+  view.focus = input.value
+}
 function shift(n: number) {
   view.week = n ? plus(view.week, n * 7) : monday(today.value)
   view.focus = ''
@@ -92,7 +113,22 @@ function toggle(a: Activity, group: boolean) {
 <template>
   <section class="nl-block nl-week">
     <div class="nl-matrix-head">
-      <h1>{{ title }}</h1>
+      <h1>
+        <label class="nl-date-pick nl-week-jump" title="跳转到日期">
+          <span>{{ title }}</span><Icon name="calendar-days" />
+          <input
+            type="date"
+            id="week-date"
+            min="1901-01-01"
+            :max="today"
+            :value="selectedDay"
+            aria-label="跳转到日期"
+            @change="jump"
+            @click="showDatePicker"
+            @keydown.enter="showDatePicker"
+          />
+        </label>
+      </h1>
       <div class="nl-arrows">
         <button
           class="nl-mini"
@@ -135,6 +171,7 @@ function toggle(a: Activity, group: boolean) {
           :class="{ chosen: chosen(d) }"
           :aria-label="md(d) + '的记录'"
           :data-act="'focus:' + d"
+          :aria-pressed="view.focus === d"
           :disabled="d > today || d < '1901-01-01'"
           @click="focus(d)"
         >
@@ -177,9 +214,13 @@ function toggle(a: Activity, group: boolean) {
         </button>
         <span class="nl-sum">{{ row.total || '–' }}</span>
       </div>
-      <button v-if="!matrix.rows.length" class="nl-more" @click="quick(view.focus || undefined)">
+      <button v-if="!matrix.rows.length" class="nl-more" @click="quick()">
         <Icon name="plus" />{{
-          journal.activities.length ? '添加本周第一笔记录' : '新建活动，记下第一笔'
+          journal.activities.length
+            ? current
+              ? '添加本周第一笔记录'
+              : '补记 ' + md(selectedDay)
+            : '新建活动，记下第一笔'
         }}
       </button>
       <div class="nl-table-row foot">

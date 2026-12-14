@@ -2,7 +2,16 @@
 import { computed, ref, onMounted } from 'vue'
 import { Icon } from '../ui/icons'
 import { steps, statFields, readStats, type StatKey, type Stats } from '../domain/model'
-import { busy, demo, snapshot, switchDemo, journal, native, updatePrefs } from '../ui/store'
+import {
+  busy,
+  demo,
+  snapshot,
+  switchDemo,
+  journal,
+  native,
+  updatePrefs,
+  jumpSettings,
+} from '../ui/store'
 import { download, chooseFile, recover } from '../ui/files'
 import { version } from '../../package.json'
 import {
@@ -14,7 +23,8 @@ import {
   installApp,
   verifyOffline,
 } from '../ui/offline'
-import DrivePanel from './DrivePanel.vue'
+import SyncPanel from './SyncPanel.vue'
+import { dirty, linked, review, syncState } from '../ui/cloud'
 const prefs = computed(() => journal.value.prefs)
 const upload = ref<HTMLInputElement>()
 onMounted(() => {
@@ -38,7 +48,24 @@ function reset() {
 </script>
 <template>
   <div class="nl-solo" :aria-busy="busy">
-    <div class="nl-title"><h1>设置</h1></div>
+    <div class="nl-title">
+      <h1>设置</h1>
+      <div v-if="!demo" class="nl-data-links">
+        <button class="nl-link" @click="jumpSettings('backup')"><Icon name="hard-drive" />备份</button>
+        <button class="nl-link" data-act="sync:jump" @click="jumpSettings('sync')">
+          <Icon :name="syncState.stage === 'error' || review ? 'circle-alert' : 'cloud'" />
+          {{
+            review
+              ? '核对冲突'
+              : linked && !syncState.authorized
+                ? '重新连接'
+                : dirty
+                  ? '待同步'
+                  : '云端同步'
+          }}
+        </button>
+      </div>
+    </div>
     <section class="nl-block nl-set">
       <h2>记录偏好</h2>
       <div class="nl-setting">
@@ -124,7 +151,7 @@ function reset() {
         </p>
       </template>
     </section>
-    <section class="nl-block nl-set">
+    <section class="nl-block nl-set" id="nl-backup" tabindex="-1">
       <h2>本地数据</h2>
       <div class="nl-setting">
         <div>
@@ -167,7 +194,7 @@ function reset() {
         </button>
       </div>
     </section>
-    <DrivePanel v-if="!demo" />
+    <SyncPanel v-if="!demo" />
     <section v-if="!native" class="nl-block nl-set">
       <h2>离线与更新</h2>
       <div class="nl-setting">
