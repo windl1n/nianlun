@@ -32,9 +32,12 @@ const stage = (p, s) =>
 async function login(p) {
   await settings(p)
   if (await p.locator('#nl-sync[data-provider="s3"]').count()) await act(p, 'sync:drive').click()
+  const linked = await act(p, 'drive:disconnect').isVisible()
   await act(p, 'drive:authorize').click()
-  await stage(p, 'confirm')
-  await act(p, 'drive:confirm').click()
+  if (!linked) {
+    await stage(p, 'confirm')
+    await act(p, 'drive:confirm').click()
+  }
   await stage(p, 'done')
 }
 async function sync(p, status = 'done') {
@@ -77,8 +80,44 @@ try {
   await webView(async (android) => {
     await cloud.emulator(android)
     await expect(android.locator('.nl-stream')).toContainText('音阶 1')
+    // Reject the active token once. A renewal may obtain a token silently,
+    // but must never open the system chooser without a user action.
+    await android.evaluate(() => {
+      const invoke = window.Capacitor.nativePromise.bind(window.Capacitor)
+      const send = window.fetch.bind(window)
+      const calls = []
+      window.qaRenewal = calls
+      window.Capacitor.nativePromise = (plugin, method, options) => {
+        if (plugin === 'NianlunDriveAuth' && window.qaTrackAuth) calls.push([method, options])
+        return invoke(plugin, method, options)
+      }
+      window.fetch = (input, options) => {
+        if (!window.qaRejectOnce || !String(input).startsWith('https://www.googleapis.com/'))
+          return send(input, options)
+        window.qaRejectOnce = false
+        window.fetch = send
+        return Promise.resolve(new Response('', { status: 401 }))
+      }
+    })
     await login(android)
     await login(web)
+    await android.evaluate(() => {
+      window.qaTrackAuth = true
+      window.qaRejectOnce = true
+    })
+    await sync(android)
+    const renewal = await android.evaluate(() => window.qaRenewal)
+    assert.deepEqual(
+      renewal.map(([action]) => action),
+      ['clear', 'authorize'],
+    )
+    assert.deepEqual(renewal[1][1], { interactive: false, selectAccount: false })
+    console.log('Expired Android authorization was renewed without a chooser')
+    for (const p of [android, web]) {
+      await act(p, 'sync:manual').click()
+      await expect(act(p, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+    }
+    const before = cloud.calls.length
     await home(web)
     await total(web, 40)
     console.log('SQLite → simulated Drive → blank IndexedDB restored 40 minutes')
@@ -91,6 +130,8 @@ try {
     await create(web, '网页新录', 30)
     await online()
     await expect.poll(() => android.evaluate(() => navigator.onLine), { timeout: 15000 }).toBe(true)
+    await delay(1200)
+    assert.equal(cloud.calls.length, before, 'Manual mode must stay quiet on reconnection')
     await sync(android)
     await sync(web)
     await sync(android)
@@ -133,8 +174,13 @@ try {
     await total(android, 40)
     await settings(android)
     await expect(android.locator('.nl-drive')).toContainText('未开启')
+    await expect(act(android, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+    await act(android, 'sync:auto').click()
+    await expect(act(android, 'sync:auto')).toHaveAttribute('aria-pressed', 'true')
   })
-  console.log('Disconnected state persisted on Android cold start. No actual Google calls.')
+  console.log(
+    'Manual sync and disconnected state persisted on Android cold start. No actual Google calls.',
+  )
 } finally {
   await online().catch(() => {})
   await browser.close()

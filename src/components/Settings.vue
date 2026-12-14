@@ -13,7 +13,7 @@ import {
   jumpSettings,
 } from '../ui/store'
 import { download, chooseFile, recover } from '../ui/files'
-import { version } from '../../package.json'
+import { version, androidVersionCode } from '../../package.json'
 import {
   offline,
   canUpdate,
@@ -24,7 +24,7 @@ import {
   verifyOffline,
 } from '../ui/offline'
 import SyncPanel from './SyncPanel.vue'
-import { dirty, linked, review, syncState } from '../ui/cloud'
+import { dirty, linked, manualSync, review, syncState } from '../ui/cloud'
 const prefs = computed(() => journal.value.prefs)
 const upload = ref<HTMLInputElement>()
 onMounted(() => {
@@ -57,7 +57,7 @@ function reset() {
           {{
             review
               ? '核对冲突'
-              : linked && !syncState.authorized
+              : linked && !syncState.authorized && !manualSync
                 ? '重新连接'
                 : dirty
                   ? '待同步'
@@ -228,6 +228,18 @@ function reset() {
       <div v-if="canInstall && offline === 'ready'" class="nl-setting">
         <div><b>安装年轮</b><small>从桌面或主屏幕直接打开这份手记。</small></div>
         <button class="nl-secondary" :disabled="busy" @click="installApp">安装应用</button>
+      </div>
+    </section>
+    <section v-if="native" class="nl-block nl-set">
+      <h2>应用更新</h2>
+      <div class="nl-setting">
+        <div>
+          <b>当前版本 {{ version }}（{{ androidVersionCode }}）</b>
+          <small
+            >打开同一签名的新版
+            APK，选择「更新」。覆盖安装会保留手记和已保存的凭据。若只显示「已安装」，请先核对版本，不要卸载。</small
+          >
+        </div>
       </div>
     </section>
     <div class="nl-version">年轮 · v{{ version }} 试用版</div>

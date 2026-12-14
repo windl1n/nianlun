@@ -32,6 +32,9 @@
 #treediary .nl-drive .nl-setting > div {
   min-width: 0;
 }
+#treediary .nl-drive .nl-setting > .nl-seg {
+  flex: none;
+}
 #treediary .nl-drive .nl-secondary {
   flex-shrink: 0;
 }
@@ -250,6 +253,13 @@
   scroll-margin-top: 88px;
 }
 @container (max-width: 600px) {
+  #treediary .nl-drive .nl-setting > .nl-seg {
+    width: 100%;
+  }
+  #treediary .nl-drive .nl-setting > .nl-seg button {
+    flex: 1;
+    padding-inline: 6px;
+  }
   #treediary .nl-s3-fields {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;

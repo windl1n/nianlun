@@ -53,15 +53,20 @@ public final class DriveAuthPlugin extends Plugin {
             }
             pending = call;
             try {
-                AuthorizationRequest request = AuthorizationRequest.builder()
+                AuthorizationRequest.Builder request = AuthorizationRequest.builder()
                     .setRequestedScopes(Collections.singletonList(new Scope(SCOPE)))
-                    .setOptOutIncludingGrantedScopes(true)
-                    .setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
-                    .build();
-                client().authorize(request)
+                    .setOptOutIncludingGrantedScopes(true);
+                if (Boolean.TRUE.equals(call.getBoolean("selectAccount"))) {
+                    request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT);
+                }
+                client().authorize(request.build())
                     .addOnSuccessListener(result -> {
                         if (pending != call) return;
                         if (result.hasResolution()) {
+                            if (!Boolean.TRUE.equals(call.getBoolean("interactive"))) {
+                                reject("expired");
+                                return;
+                            }
                             PendingIntent intent = result.getPendingIntent();
                             if (intent == null) {
                                 reject("unavailable");

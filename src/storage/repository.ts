@@ -14,6 +14,10 @@ import {
 /** Local metadata never leaves the device. The actor is new on restore, including
  * when two devices import the same file while both are offline. */
 export type Provider = 'drive' | 's3'
+export interface SealedS3 {
+  iv: string
+  ciphertext: string
+}
 export interface Head {
   actor: string
   epoch: string
@@ -23,6 +27,10 @@ export interface Head {
   // have one active provider, but retains each binding across disconnection.
   owner: string | null
   s3Owner?: string
+  // Device-only ciphertext. Keep an explicit disconnect separate from deletion.
+  savedS3?: SealedS3
+  autoS3?: boolean
+  manualSync?: boolean
   provider?: Provider
   linked: boolean
   lastSync: number | null
@@ -124,6 +132,9 @@ export class Repository {
         hasRecovery: true,
         owner: base.head.owner,
         s3Owner: base.head.s3Owner,
+        savedS3: base.head.savedS3,
+        autoS3: false,
+        manualSync: base.head.manualSync,
         provider: base.head.provider,
         syncedRevision: 0,
       },
@@ -137,7 +148,18 @@ export class Repository {
     base: Snapshot,
     updates: Version[],
     metadata: Partial<
-      Pick<Head, 'owner' | 's3Owner' | 'provider' | 'linked' | 'lastSync' | 'syncedRevision'>
+      Pick<
+        Head,
+        | 'owner'
+        | 's3Owner'
+        | 'savedS3'
+        | 'autoS3'
+        | 'manualSync'
+        | 'provider'
+        | 'linked'
+        | 'lastSync'
+        | 'syncedRevision'
+      >
     >,
   ) {
     const next = await this.write(base, updates, metadata)

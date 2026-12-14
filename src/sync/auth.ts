@@ -5,7 +5,7 @@ import { SyncError } from './service'
 
 const native = Capacitor.isNativePlatform()
 const system = registerPlugin<{
-  authorize(): Promise<{ token: string }>
+  authorize(options: { interactive: boolean; selectAccount: boolean }): Promise<{ token: string }>
   clear(): Promise<void>
 }>('NianlunDriveAuth')
 
@@ -63,20 +63,30 @@ interface Grant {
   expiresAt: number
 }
 // Keep retries synchronous with the click if the first SDK load outlasted browser activation.
-export async function authorize(clientId: string, signal: AbortSignal): Promise<Grant> {
+export async function authorize(
+  clientId: string,
+  signal: AbortSignal,
+  mode: 'choose' | 'resume' | 'silent',
+): Promise<Grant> {
   if (signal.aborted) throw new SyncError('cancelled')
   if (native) {
     try {
-      const { token } = await system.authorize()
+      const { token } = await system.authorize({
+        interactive: mode !== 'silent',
+        selectAccount: mode === 'choose',
+      })
       if (signal.aborted) {
         forgetGoogle()
         throw new SyncError('cancelled')
       }
-      return { token, expiresAt: Date.now() + 45 * 60_000 }
+      // Play services manages the cache. On a Drive 401 we invalidate the
+      // rejected token and request a fresh one, without forcing the chooser.
+      return { token, expiresAt: Infinity }
     } catch (error) {
       const code = (error as Error).message
       if (
         code === 'unavailable' ||
+        code === 'expired' ||
         code === 'cancelled' ||
         code === 'configuration' ||
         code === 'busy' ||
@@ -86,6 +96,7 @@ export async function authorize(clientId: string, signal: AbortSignal): Promise<
       throw new SyncError('denied')
     }
   }
+  if (mode === 'silent') throw new SyncError('expired')
   const google = sdk()
   if (!google || !validGoogleId(clientId)) throw new SyncError('configuration')
   return new Promise<Grant>((resolve, reject) => {
@@ -122,18 +133,18 @@ export async function authorize(clientId: string, signal: AbortSignal): Promise<
           }
           finish({
             token: reply.access_token,
-            expiresAt: Date.now() + Math.min(seconds * 950, 3_300_000),
+            expiresAt: Date.now() + Math.min(seconds * 1000 - Math.min(seconds * 50, 30000), 2147483647),
           })
         },
         error_callback: (error) =>
           finish(new SyncError(error.type === 'popup_closed' ? 'cancelled' : 'unavailable')),
       })
-      client.requestAccessToken({ prompt: 'select_account' })
+      client.requestAccessToken({ prompt: mode === 'choose' ? 'select_account' : '' })
     } catch {
       finish(new SyncError('configuration'))
     }
   })
 }
-export function forgetGoogle() {
-  if (native) void system.clear().catch(() => {})
+export async function forgetGoogle() {
+  if (native) await system.clear().catch(() => {})
 }

@@ -60,10 +60,16 @@ export function inspectApk(path, packageName, candidate) {
     contents.filter((x) => !/^assets\/dexopt\/baseline\.profm?$/.test(x)).sort(),
     expected.sort(),
   )
-  if (!candidate) run('java', ['-jar', signer, 'verify', path])
+  const certificate = candidate
+    ? null
+    : run('java', ['-jar', signer, 'verify', '--print-certs', path]).match(
+        /certificate SHA-1 digest: ([a-f0-9]{40})/i,
+      )?.[1]
+  if (!candidate) assert(certificate, 'Missing APK signing certificate')
   console.log(
     'Verified packaged manifest, permissions, alignment and asset allowlist:',
     packageName,
     version,
   )
+  return certificate?.toUpperCase().match(/../g)?.join(':')
 }

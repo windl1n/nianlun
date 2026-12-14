@@ -33,7 +33,7 @@ function invalid(): never {
   throw new SyncError('invalid')
 }
 
-// Only this allowlist of non-secret settings may be saved on the device.
+// Only these non-secret location preferences may go into localStorage.
 export function normalizeTarget(input: S3Target): S3Target {
   const region = input.region.trim()
   const bucket = input.bucket.trim()

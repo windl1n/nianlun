@@ -114,6 +114,7 @@ test('不主动关联不访问 Google，授权可取消、需确认，断开及�
   expect(cloud.calls).toEqual([])
   await grant(p)
   await stage(p, 'confirm')
+  await expect(p.locator('html')).toHaveAttribute('data-oauth-prompt', 'select_account')
   expect(cloud.calls).toEqual(['sdk', 'GET /drive/v3/about'])
   await driveAction(p, 'cancel')
   expect(cloud.files.size).toBe(0)
@@ -243,9 +244,13 @@ test(
     await expect(act(p, 'page:settings')).toHaveAttribute('aria-description', /有修改尚未同步/)
     cloud.status = 200
     await nav(p, 'settings')
-    await link(p)
+    await grant(p)
+    await stage(p, 'done')
+    await expect(p.locator('html')).toHaveAttribute('data-oauth-prompt', '')
     await expect(act(p, 'page:settings')).not.toHaveAttribute('aria-description')
-    await p.clock.fastForward(3_600_000)
+    await p.clock.fastForward(3_350_000)
+    await expect(act(p, 'drive:sync')).toBeVisible()
+    await p.clock.fastForward(250_000)
     await expect(panel(p)).toContainText('授权已过期')
     const before = cloud.calls.length
     await p.reload()
@@ -256,6 +261,42 @@ test(
     expect(cloud.errors).toEqual([])
   },
 )
+test('Drive 仅手动同步会取消已排队的修改，失败不自动重试，切回自动再上传', async ({ page: p }) => {
+  const cloud = new GoogleMock()
+  await start(p, cloud)
+  await link(p)
+  await change(p, '暂不上传')
+  await nav(p, 'settings')
+  await act(p, 'sync:manual').click()
+  await expect(act(p, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+  const before = cloud.calls.length
+  await p.clock.fastForward(120000)
+  await expect(panel(p)).toContainText('有本地修改待同步')
+  expect(cloud.calls).toHaveLength(before)
+  cloud.failAfterWrite = true
+  await sync(p, 'error')
+  const failed = cloud.calls.length
+  await p.clock.fastForward(120000)
+  expect(cloud.calls).toHaveLength(failed)
+  await sync(p)
+  await change(p, '保存到本机')
+  await nav(p, 'settings')
+  const last = cloud.calls.length
+  await p.reload()
+  await expect(act(p, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+  expect(cloud.calls).toHaveLength(last)
+  await grant(p)
+  await stage(p, 'done')
+  await change(p, '切回自动后上传')
+  await nav(p, 'settings')
+  const writes = cloud.writes
+  await act(p, 'sync:auto').click()
+  await expect(act(p, 'sync:auto')).toHaveAttribute('aria-pressed', 'true')
+  await p.clock.fastForward(4500)
+  await expect.poll(() => cloud.writes).toBe(writes + 1)
+  await stage(p, 'done')
+  expect(cloud.errors).toEqual([])
+})
 test('收到损坏文件时不保存也不上传，授权窗口关闭可继续使用', async ({ page: p, browser }) => {
   const cloud = new GoogleMock()
   cloud.consent = false
@@ -360,7 +401,16 @@ test('自定义客户端可修复来源错误和组件加载失败，重开仍�
   await expect(panel(p)).toContainText('需要重新授权')
   await expect(act(p, 'page:settings')).toHaveAttribute('aria-description', /重新连接 Google Drive/)
   expect(cloud.calls).toHaveLength(calls)
-  await link(p)
+  cloud.account = 'wrong-after-restart'
+  await grant(p)
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('另一个 Google 账号')
+  await expect(p.locator('html')).toHaveAttribute('data-oauth-prompt', '')
+  expect(cloud.calls.slice(calls)).toEqual(['sdk', 'GET /drive/v3/about'])
+  cloud.account = 'testAccount1'
+  await driveAction(p, 'choose')
+  await stage(p, 'done')
+  await expect(p.locator('html')).toHaveAttribute('data-oauth-prompt', 'select_account')
   expect(cloud.writes).toBe(1)
   await unlink(p)
   await driveAction(p, 'setup')
@@ -445,7 +495,7 @@ test('切换同步服务需确认，页面提供的跨域规则允许 S3 条件�
     await p.locator('#s3-access-key').fill('s3-test-id')
     await p.locator('#s3-secret-key').fill('s3-test-secret')
     await p.locator('#s3-session-token').fill('s3-test-session')
-    await p.locator('.nl-s3-remember input').uncheck()
+    await p.getByLabel('在本机记住存储位置').uncheck()
     await act(p, 's3:connect').click()
     await stage(p, 'confirm')
     await expect(panel(p)).toContainText('之前合并的记录也会同步到新位置')

@@ -1,15 +1,32 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { defaultTarget, normalizeTarget, TargetError, type S3Target } from '../sync/s3'
-import { connect, inFlight, syncState, cancelLogin } from '../ui/cloud'
+import { connect, hasSavedS3, inFlight, syncState, cancelLogin } from '../ui/cloud'
 import { savedTarget, saveTarget } from '../ui/syncSettings'
 import { busy, inform } from '../ui/store'
 import { Icon } from '../ui/icons'
 
+const target = reactive({ ...(savedTarget.value ?? defaultTarget) })
+const origin = location.origin
+const qiniuRegion = computed(() =>
+  /^(?:https?:\/\/)?(?:[a-z0-9.-]+\.)?s3\.([a-z0-9-]+)\.qiniucs\.com(?:\/.*)?$/i
+    .exec(target.endpoint.trim())?.[1]
+    ?.toLowerCase(),
+)
+// Kodo requires each allowed header on its own line and rejects partial wildcards.
+const qiniuHeaders = [
+  'Authorization',
+  'Content-Type',
+  'x-amz-content-sha256',
+  'x-amz-date',
+  'x-amz-security-token',
+  'If-Match',
+  'If-None-Match',
+].join('\n')
 const cors = JSON.stringify(
   [
     {
-      AllowedOrigins: [location.origin],
+      AllowedOrigins: [origin],
       AllowedMethods: ['GET', 'PUT'],
       AllowedHeaders: ['Authorization', 'Content-Type', 'x-amz-*', 'If-Match', 'If-None-Match'],
       MaxAgeSeconds: 600,
@@ -18,16 +35,16 @@ const cors = JSON.stringify(
   null,
   2,
 )
-async function copyCors() {
+async function copyCors(text: string, label: string) {
   try {
-    await navigator.clipboard.writeText(cors)
-    inform('已复制此网页的 CORS 规则')
+    await navigator.clipboard.writeText(text)
+    inform('已复制' + label)
   } catch {
-    inform('请手动选择并复制下方规则')
+    inform('请手动选择并复制跨域设置')
   }
 }
-const target = reactive({ ...(savedTarget.value ?? defaultTarget) })
 const remember = ref(true)
+const persist = ref(true)
 const keys = reactive({ accessKeyId: '', secretAccessKey: '', sessionToken: '' })
 const invalid = ref<keyof S3Target>()
 const hints = {
@@ -50,7 +67,12 @@ async function test() {
   invalid.value = undefined
   try {
     const normalized = normalizeTarget(target)
-    await connect({ target: normalized, credentials: { ...keys }, remember: remember.value })
+    await connect({
+      target: normalized,
+      credentials: { ...keys },
+      remember: remember.value,
+      persist: remember.value && persist.value,
+    })
   } catch (e) {
     if (!(e instanceof TargetError)) throw e
     invalid.value = e.field
@@ -85,6 +107,10 @@ async function test() {
             placeholder="留空使用 AWS，或填 https://…"
           />
           <small v-if="invalid === 'endpoint'" role="alert">{{ hints.endpoint }}</small>
+          <small v-if="qiniuRegion">
+            七牛云请填 <code>https://s3.{{ qiniuRegion }}.qiniucs.com</code>，桶名用「空间概览」里的 S3
+            空间名。
+          </small>
         </label>
         <label class="nl-field">
           <span>存储桶（Bucket）</span>
@@ -109,6 +135,9 @@ async function test() {
             maxlength="63"
           />
           <small v-if="invalid === 'region'" role="alert">{{ hints.region }}</small>
+          <small v-else-if="qiniuRegion && target.region.trim() !== qiniuRegion">
+            此七牛云地址对应的区域为 <code>{{ qiniuRegion }}</code>。
+          </small>
         </label>
         <label class="nl-field">
           <span>专用目录（Prefix）</span>
@@ -137,7 +166,7 @@ async function test() {
     </fieldset>
     <fieldset :disabled="inFlight || busy">
       <legend>访问凭据</legend>
-      <p>建议使用仅能列出、读写此目录的临时凭据。关闭或刷新后需要重新输入。</p>
+      <p>请使用仅可列出、读写此目录的凭据。临时凭据到期后需更换。</p>
       <div class="nl-s3-fields">
         <label class="nl-field">
           <span>Access Key ID</span>
@@ -165,12 +194,41 @@ async function test() {
           <input id="s3-session-token" type="password" v-model="keys.sessionToken" autocomplete="off" />
         </label>
       </div>
+      <div v-if="remember" class="nl-s3-remember">
+        <label class="nl-tick">
+          <input id="s3-persist" v-model="persist" type="checkbox" />
+          在本机加密保存凭据
+        </label>
+      </div>
+      <p v-if="remember && persist">
+        仅在信任的设备上启用。确认同步后{{
+          hasSavedS3 ? '替换已保存的凭据' : '保存凭据'
+        }}，断开关联时保留。
+      </p>
+      <p v-else>本次输入的凭据仅在当前会话使用，重新打开后需手动连接。</p>
     </fieldset>
     <details>
       <summary>如何设置跨域访问（CORS）</summary>
-      <p>在桶的跨域设置中添加当前来源的规则，保留已有规则。以下是 AWS 控制台格式。请保持桶为私有。</p>
-      <button type="button" class="nl-link" @click="copyCors">复制 CORS 规则</button>
-      <pre>{{ cors }}</pre>
+      <template v-if="qiniuRegion">
+        <p>在七牛云「空间设置 → 跨域设置」中核对规则。保留已有来源，空间保持私有。</p>
+        <div class="nl-origin">
+          <code>{{ origin }}</code>
+          <button type="button" class="nl-link" @click="copyCors(origin, '当前来源')">复制来源</button>
+        </div>
+        <p>允许 Methods 勾选 GET 和 PUT。暴露 Headers 可留空，缓存时间可填 600 秒。</p>
+        <p>允许 Headers 每行填一个，粘贴下方列表。</p>
+        <button type="button" class="nl-link" @click="copyCors(qiniuHeaders, '允许的请求头')">
+          复制允许的请求头
+        </button>
+        <pre>{{ qiniuHeaders }}</pre>
+      </template>
+      <template v-else>
+        <p>在桶的跨域设置中添加当前来源的规则，保留已有规则。以下是 AWS 控制台格式。请保持桶为私有。</p>
+        <button type="button" class="nl-link" @click="copyCors(cors, '此网页的 CORS 规则')">
+          复制 CORS 规则
+        </button>
+        <pre>{{ cors }}</pre>
+      </template>
     </details>
     <div class="nl-setup-actions">
       <button v-if="syncState.stage === 'probing'" type="button" class="nl-link" @click="cancelLogin">

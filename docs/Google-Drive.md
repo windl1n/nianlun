@@ -1,6 +1,6 @@
 # Google Drive 同步与实测
 
-**0.5.0 网页入口**　先运行 `nix run .` 或使用已经启动的预览，打开[云端同步](http://localhost:4173/nianlun/#/settings/sync)，点「连接 Google Drive」。在 Google 窗口选择账号并授权。返回年轮后核对账号，按需先导出本机备份，再点「确认并同步」。归档源码中的内置 ID 已替换为占位符，使用时请配置自己的 Web 客户端 ID。账号密码只在 Google 页面输入。
+**0.5.1 网页入口**　先运行 `nix run .` 或使用已经启动的预览，打开[云端同步](http://localhost:4173/nianlun/#/settings/sync)，点「连接 Google Drive」。在 Google 窗口选择账号并授权。返回年轮后核对账号，按需先导出本机备份，再点「确认并同步」。归档源码中的内置 ID 已替换为占位符，使用时请配置自己的 Web 客户端 ID。账号密码只在 Google 页面输入。
 
 ## 部署者如何配置两端
 
@@ -22,15 +22,18 @@
 | 弹窗被拦截 | 首次加载较慢时，再点一次连接即可直接打开窗口。若仍被拦截，请允许本站弹窗 |
 | 无法加载组件 | 确认在线，检查浏览器能否访问 `accounts.google.com`，允许该站点的授权弹窗 |
 | 弹窗出现 `origin_mismatch`、`invalid_client` 或拒绝访问 | 按第 1–3 步核对项目、客户端类型、完整来源和测试账号。保存更正后再次授权 |
-| 重开后要求重新授权 | 属于预期行为。网页仅记住公开 ID 和绑定信息，访问令牌只在当前会话使用 |
+| 重开后要求重新授权 | 网页点「重新授权」即可继续，若选错请点「重新选账号」。Android 需要系统确认时再授权。年轮会先核对原绑定 |
 
 自定义 ID 只保存在此浏览器的当前站点和应用路径下，不随手记导出。「客户端设置 → 恢复默认」可移除自定义值。npm 构建可用 [空白样例](../.env.example) 创建 `.env.local`，设置 `VITE_GOOGLE_CLIENT_ID`。Pages 工作流使用仓库变量 `NIANLUN_GOOGLE_WEB_CLIENT_ID`。未设置或留空时仅使用占位符。Nix 使用明确的源码清单，不读取本机 `.env.local`。
 
 ## 用户如何控制同步
 
-- 本地使用完全独立。网页在点「连接 Google Drive」或「重新授权」后才请求 Google Identity 脚本并打开授权窗口，遵循 [Web Token Model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。Android 由 Google Play 服务显示账号选择。应用只请求 [Drive 的应用数据目录权限](https://developers.google.com/workspace/drive/api/guides/appdata) `https://www.googleapis.com/auth/drive.appdata`。
-- 选择账号后通过 [about.get](https://developers.google.com/workspace/drive/api/reference/rest/v3/about/get) 核对身份，显示返回的账号或标识摘要。此时尚未取回或上传手记。**确认并同步**后才开始合并。用 Google API 返回的 permissionId 生成 SHA-256 摘要，绑定当前本机手记。该摘要也出现在云端文件头中。不同账号在读写手记之前被拒绝。另一账号请使用独立浏览器资料或单独的空白设备。
-- 账号标签和访问令牌不进入年轮数据库、备份或 Service Worker。授权方和系统服务有独立的账号状态。令牌过期或重启后请再次主动授权。纯静态网页没有后台服务器，关闭后不会同步。会话有效并处于前台时，本机写入后约 3.5 秒、回到前台和恢复联网时尝试同步，空闲约 90 秒复查。网络错误会从 5 秒逐步退避至 2 分钟。手动「立即同步」可主动核对进度。
+- 本地使用完全独立。网页在你点击连接或授权时才请求 Google Identity 脚本并打开授权窗口，遵循 [Web Token Model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。Android 由 Google Play 服务显示账号选择。应用只请求 [Drive 的应用数据目录权限](https://developers.google.com/workspace/drive/api/guides/appdata) `https://www.googleapis.com/auth/drive.appdata`。
+- 首次关联或主动断开后，通过 [about.get](https://developers.google.com/workspace/drive/api/reference/rest/v3/about/get) 核对账号，点击「确认并同步」后才交换手记。年轮用 Drive 的 permissionId 生成 SHA-256 摘要，绑定本机手记。该摘要也在云端文件头中。已关联的同一账号在续期时直接恢复。账号不符会在列出和读写快照之前被拒绝。
+- 网页重开或令牌到期后，点「重新授权」发起一次[用户操作触发的授权](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。按谷歌返回的 `expires_in` 预留最多 30 秒，取消原 55 分钟上限。已关联时使用[空 prompt](https://developers.google.com/identity/oauth2/web/reference/js-reference)，由 Google 决定是否需要交互。点「重新选账号」可主动打开选择器。静态站点不保存客户端密钥或刷新令牌。
+- Android 在自动同步模式下，重开已关联的手记时尝试通过 [AuthorizationClient](https://developer.android.com/identity/authorization) 恢复。取消原 45 分钟固定超时，Drive 返回 401 时清理失效的缓存令牌，尝试无弹窗重获授权。需要用户交互时会暂停并提示手动授权。账号标签和令牌不进入年轮数据库、备份或 Service Worker。授权方和系统服务有独立的账号状态。
+- 在「设置 → 云端同步」选择「自动同步」或「仅手动同步」。默认为前台自动同步，本机写入后约 3.5 秒、回到页面和恢复联网时尝试同步，空闲约 90 秒复查。网络错误会从 5 秒逐步退避至 2 分钟。可随时点「立即同步」。
+- 手动模式只在确认关联、点击「立即同步」「授权并同步」或确认冲突选择时合并。重开、编辑、恢复联网和回到前台不会自动发起授权、下载或上传，也不会定时重试。设置保存在这台设备，其他设备可独立选择。
 - 断开关联会停止本机同步，并保留本机手记、原账号归属和云端文件。联网请求若已经提交，断开时可能已写入。也可到 [Google 账号第三方连接](https://myaccount.google.com/connections) 撤销授权。撤销前先导出本机副本。导入文件会替换当前本机资料、重置写入实例并断开同步，不会将另一账号自动绑定。
 - Google Drive 的应用目录不可作为普通文件夹直接打开。数据是包含备注的明文 JSON，使用 HTTPS 传输，未提供端到端加密。请另行保管本地导出文件。示例手记禁止访问同步入口。用户自行在系统文件选择器选用其他云位置的行为与本功能独立。
 
@@ -69,5 +72,5 @@
 | 双方分别离线修改同笔，联机后选择版本 | 选择前无静默覆盖，选择后另一端收到决定 | 待实测 |
 | 一端删一端改，另一笔单端删除 | 同时修改需确认，单端删除不被旧版复活 | 待实测 |
 | 上传或下载时断网并重启 | 本机可读，重试后无遗漏和重复，另测试超 5 MB 文件 | 待实测 |
-| 令牌失效或在 Google 账号撤销授权 | 停止自动同步，重新授权后可恢复 | 待实测 |
+| 令牌失效或在 Google 账号撤销授权 | Android 优先静默续期，需交互时提示。网页点击续期。账号校验失败时停止读写并保留本地修改 | 待实测 |
 | 断开后继续记录，选择另一测试账号 | 后续不再同步，选错账号无法读写手记 | 待实测 |

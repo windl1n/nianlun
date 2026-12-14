@@ -1,5 +1,11 @@
 import { type Key, type Rows } from '../domain/model'
-import { Conflict, type Provider, type Repository, type Snapshot } from '../storage/repository'
+import {
+  Conflict,
+  type Provider,
+  type Repository,
+  type SealedS3,
+  type Snapshot,
+} from '../storage/repository'
 import { delta, planMerge, resolveMerge, type Plan } from './merge'
 
 export type { Provider }
@@ -35,6 +41,7 @@ export type Problem =
   | 's3-signature'
   | 's3-clock'
   | 's3-bucket'
+  | 's3-vault'
 export class SyncError extends Error {
   constructor(readonly code: Problem) {
     super(code)
@@ -58,26 +65,29 @@ function binding(base: Snapshot, provider: Provider) {
 export function ensureOwner(base: Snapshot, owner: string, provider: Provider = 'drive') {
   const bound = binding(base, provider)
   if (base.head.linked && (base.head.provider ?? 'drive') !== provider) throw new SyncError('busy')
-  if (!owner || (bound && bound !== owner)) throw new SyncError('wrong-account')
+  if (!owner || ((bound || base.head.linked) && bound !== owner)) throw new SyncError('wrong-account')
 }
 export async function link(
   repo: Repository,
   base: Snapshot,
   owner: string,
   provider: Provider = 'drive',
+  savedS3?: SealedS3,
 ) {
   ensureOwner(base, owner, provider)
-  if (base.head.linked) return base
+  if (base.head.linked && provider === 'drive') return base
   return repo.reconcile(base, [], {
-    ...(provider === 's3' ? { s3Owner: owner } : { owner }),
+    ...(provider === 's3'
+      ? { s3Owner: owner, savedS3: savedS3 ?? base.head.savedS3, autoS3: !!savedS3 }
+      : { owner }),
     provider,
     linked: true,
-    lastSync: null,
+    lastSync: base.head.linked ? base.head.lastSync : null,
     syncedRevision: 0,
   })
 }
 export async function unlink(repo: Repository, base: Snapshot) {
-  return repo.reconcile(base, [], { linked: false })
+  return repo.reconcile(base, [], { linked: false, autoS3: false })
 }
 export async function saveReview(repo: Repository, review: Review, decisions: Map<Key, number>) {
   const { base, plan } = review
@@ -94,9 +104,12 @@ export async function synchronize(
   repo: Repository,
   cloud: Cloud,
   signal: AbortSignal,
+  automatic = false,
 ): Promise<Review | Complete> {
   const base = await repo.driver.read()
   ensureActive(signal)
+  // A different tab can switch to manual while this one is waiting for the lock.
+  if (automatic && base.head.manualSync) throw new SyncError('cancelled')
   if (!base.head.linked) throw new SyncError('unlinked')
   if (
     (base.head.provider ?? 'drive') !== cloud.provider ||

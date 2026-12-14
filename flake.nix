@@ -81,7 +81,7 @@
               ];
             };
             nodejs = pkgs.nodejs_24;
-            npmDepsHash = "sha256-iOjG1ovO0VZ4kjKx8r8PPy7wveoFt2vp7RjIoOEpk4Y=";
+            npmDepsHash = "sha256-SpK3m/wg1Er2vQDwb6WU+tS6WyuOruqFAY11Dmi1a1Q=";
             allowSubstitutes = false;
             doCheck = true;
             checkPhase = "npm test";

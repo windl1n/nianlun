@@ -1,4 +1,4 @@
-// Optional integration test using archived 0.3.0, 0.4.0 or 0.4.1 web assets.
+// Optional integration test using archived web assets.
 // Serve both real builds from the same transient origin without copying files.
 import { chromium, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ import { listenLocal, staticSite } from './e2e/serve.mjs'
 
 const previous = process.argv[2] || '.tools/previous03/dist'
 const previousVersion = process.argv[3] || '0.3.0'
-assert.ok(['0.3.0', '0.4.0', '0.4.1'].includes(previousVersion), 'Unknown previous build')
+assert.ok(['0.3.0', '0.4.0', '0.4.1', '0.5.0'].includes(previousVersion), 'Unknown previous build')
 const mobile = previousVersion !== '0.3.0'
 const previousDatabase = previousVersion === '0.3.0' ? 1 : 2
 const current = 'dist'

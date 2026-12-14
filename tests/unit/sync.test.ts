@@ -67,6 +67,19 @@ async function pair() {
   return { a, b, cloud }
 }
 describe('分设备双向同步', () => {
+  it('另一标签切到手动后，过期的自动任务在读取云端前停止，手动仍可同步', async () => {
+    const cloud = new Storage()
+    const { repo, read, ok } = await device(cloud, initial())
+    await repo.reconcile(await read(), [], { manualSync: true })
+    await expect(synchronize(repo, cloud, new AbortController().signal, true)).rejects.toMatchObject({
+      code: 'cancelled',
+    })
+    expect(cloud.reads).toBe(0)
+    await ok()
+    expect(cloud.writes).toBe(1)
+    expect(exportFile((await read()).rows)).not.toContain('manualSync')
+    expect((await repo.replace(await read(), initial())).head.manualSync).toBe(true)
+  })
   it('两台空白设备各自建立未分类，创建时刻不同也自动收敛，真实改名仍提示', async () => {
     const cloud = new Storage()
     const a = await device(cloud),
@@ -342,12 +355,15 @@ it('Drive 与 S3 必须显式断开后才能切换，两端分别核对归属，
   await expect(link(repo, await read(), s3.owner, s3.provider)).rejects.toMatchObject({ code: 'busy' })
   expect(s3.reads).toBe(0)
   const separate = await unlink(repo, await read())
-  const linked = await link(repo, separate, s3.owner, s3.provider)
+  const sealed = { iv: 'nonce', ciphertext: 'sealed-test-data' }
+  const linked = await link(repo, separate, s3.owner, s3.provider, sealed)
   expect(linked.head).toMatchObject({
     provider: 's3',
     lastSync: null,
     owner: drive.owner,
     s3Owner: s3.owner,
+    autoS3: true,
+    savedS3: sealed,
   })
   await expect(syncS3()).resolves.toMatchObject({ type: 'done', uploaded: true })
   expect(s3.writes).toBe(1)
@@ -356,9 +372,14 @@ it('Drive 与 S3 必须显式断开后才能切换，两端分别核对归属，
   expect(drive.reads).toBe(before)
   const replaced = await repo.replace(await read(), initial())
   expect(replaced.head.linked).toBe(false)
+  expect(replaced.head.savedS3).toEqual(sealed)
+  expect(replaced.head.autoS3).toBe(false)
   await expect(link(repo, replaced, 'other', 's3')).rejects.toMatchObject({ code: 'wrong-account' })
   await expect(link(repo, replaced, 'other', 'drive')).rejects.toMatchObject({ code: 'wrong-account' })
   await link(repo, replaced, drive.owner)
   await ok()
-  expect(exportFile((await read()).rows)).not.toMatch(/folder-A|owner-A|s3Owner|provider/)
+  expect((await read()).head.savedS3).toEqual(sealed)
+  expect(exportFile((await read()).rows)).not.toMatch(
+    /folder-A|owner-A|s3Owner|provider|sealed-test-data/,
+  )
 })

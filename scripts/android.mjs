@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import assert from 'node:assert/strict'
 import { inspectApk } from './apk-check.mjs'
@@ -39,9 +39,20 @@ const apk = meta.elements[0]
 assert.equal(apk.versionName, version)
 assert.equal(apk.versionCode, androidVersionCode)
 assert.equal(apk.outputFile, 'app-' + suffix + '.apk')
-inspectApk(from + apk.outputFile, meta.applicationId, candidate)
+const certificate = inspectApk(from + apk.outputFile, meta.applicationId, candidate)
 const dir = uiTest ? 'artifacts/avd' : 'artifacts/android'
 mkdirSync(dir, { recursive: true })
+if (certificate && !uiTest) {
+  // A regenerated debug keystore cannot update an already installed trial APK.
+  const pin = dir + '/nianlun-debug-cert.sha1'
+  if (existsSync(pin)) {
+    assert.equal(
+      certificate,
+      readFileSync(pin, 'utf8').trim().toUpperCase(),
+      '试用签名已变化。请恢复原调试密钥库后再打包，以便覆盖安装并保留手记。',
+    )
+  } else writeFileSync(pin, certificate + '\n', { flag: 'wx' })
+}
 const dest = uiTest ? dir + '/ui-test.apk' : dir + '/nianlun-' + version + '-' + suffix + '.apk'
 copyFileSync(from + apk.outputFile, dest)
 const sha = createHash('sha256').update(readFileSync(dest)).digest('hex')

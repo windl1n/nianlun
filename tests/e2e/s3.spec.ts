@@ -32,72 +32,76 @@ async function begin(page: Page) {
   const bodies: string[] = []
   const errors: string[] = []
   const state = { fault: '' }
-  await page.exposeFunction(
-    'localS3',
-    (href: string, method: string, headers: Record<string, string>, body: string) => {
-      const url = new URL(href)
-      const key = url.pathname.slice(1)
-      requests.push(
-        method + ' ' + (key || (url.searchParams.get('max-keys') === '1' ? 'probe' : 'list')),
-      )
-      const reply = (data: string, status = 200) => ({ data, status })
-      if (
-        url.origin !== 'https://test-notes.objects.example.test' ||
-        !headers.authorization?.startsWith('AWS4-HMAC-SHA256 Credential=' + keys.accessKeyId + '/') ||
-        headers['x-amz-security-token'] !== keys.sessionToken ||
-        href.includes(keys.accessKeyId) ||
-        href.includes(keys.secretAccessKey) ||
-        href.includes(keys.sessionToken)
-      )
-        errors.push('Unexpected request')
-      if (state.fault === 'expired') return reply('<Error><Code>ExpiredToken</Code></Error>', 403)
-      if (state.fault === 'signature')
-        return reply('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403)
-      if (method === 'PUT') {
-        if (headers['if-none-match'] !== '*' || !/^nianlun\/nianlun-v2-[a-f0-9]{32}\.json$/.test(key))
-          errors.push('Unexpected write')
-        bodies.push(body)
-        return reply('')
-      }
-      if (key) {
-        const doc = docs.find((f) => f.key === key)
-        if (!doc) return reply('', 404)
-        return reply(
-          state.fault === 'corrupt' && doc === docs[1] ? doc.text.replace('second', 'broken') : doc.text,
+  await page
+    .context()
+    .exposeFunction(
+      'localS3',
+      (href: string, method: string, headers: Record<string, string>, body: string) => {
+        const url = new URL(href)
+        const key = url.pathname.slice(1)
+        requests.push(
+          method + ' ' + (key || (url.searchParams.get('max-keys') === '1' ? 'probe' : 'list')),
         )
-      }
-      const query = url.searchParams
-      if (query.get('prefix') !== 'nianlun/nianlun-v' || query.get('list-type') !== '2')
-        errors.push('Unexpected list')
-      const token = query.get('continuation-token')
-      if (token && token !== 'p+/=&') errors.push('Unexpected token')
-      const item = docs[token ? 1 : 0]
-      const more = !token || state.fault === 'loop'
-      const prefix = state.fault === 'prefix' ? 'other/' : 'nianlun/nianlun-v'
-      const next =
-        more && state.fault !== 'missing'
-          ? '<NextContinuationToken>p+/=&amp;</NextContinuationToken>'
-          : ''
-      return reply(
-        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>' +
-          target.bucket +
-          '</Name><Prefix>' +
-          prefix +
-          '</Prefix><KeyCount>' +
-          (state.fault === 'count' ? 2 : 1) +
-          '</KeyCount><IsTruncated>' +
-          more +
-          '</IsTruncated>' +
-          next +
-          '<Contents><Key>' +
-          item.key +
-          '</Key><Size>' +
-          new Blob([item.text]).size +
-          '</Size><ETag>&quot;test-etag&quot;</ETag></Contents></ListBucketResult>',
-      )
-    },
-  )
-  await page.addInitScript(() => {
+        const reply = (data: string, status = 200) => ({ data, status })
+        if (
+          url.origin !== 'https://test-notes.objects.example.test' ||
+          !headers.authorization?.startsWith('AWS4-HMAC-SHA256 Credential=' + keys.accessKeyId + '/') ||
+          headers['x-amz-security-token'] !== keys.sessionToken ||
+          href.includes(keys.accessKeyId) ||
+          href.includes(keys.secretAccessKey) ||
+          href.includes(keys.sessionToken)
+        )
+          errors.push('Unexpected request')
+        if (state.fault === 'expired') return reply('<Error><Code>ExpiredToken</Code></Error>', 403)
+        if (state.fault === 'signature')
+          return reply('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403)
+        if (method === 'PUT') {
+          if (headers['if-none-match'] !== '*' || !/^nianlun\/nianlun-v2-[a-f0-9]{32}\.json$/.test(key))
+            errors.push('Unexpected write')
+          bodies.push(body)
+          return reply('')
+        }
+        if (key) {
+          const doc = docs.find((f) => f.key === key)
+          if (!doc) return reply('', 404)
+          return reply(
+            state.fault === 'corrupt' && doc === docs[1]
+              ? doc.text.replace('second', 'broken')
+              : doc.text,
+          )
+        }
+        const query = url.searchParams
+        if (query.get('prefix') !== 'nianlun/nianlun-v' || query.get('list-type') !== '2')
+          errors.push('Unexpected list')
+        const token = query.get('continuation-token')
+        if (token && token !== 'p+/=&') errors.push('Unexpected token')
+        const item = docs[token ? 1 : 0]
+        const more = !token || state.fault === 'loop'
+        const prefix = state.fault === 'prefix' ? 'other/' : 'nianlun/nianlun-v'
+        const next =
+          more && state.fault !== 'missing'
+            ? '<NextContinuationToken>p+/=&amp;</NextContinuationToken>'
+            : ''
+        return reply(
+          '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>' +
+            target.bucket +
+            '</Name><Prefix>' +
+            prefix +
+            '</Prefix><KeyCount>' +
+            (state.fault === 'count' ? 2 : 1) +
+            '</KeyCount><IsTruncated>' +
+            more +
+            '</IsTruncated>' +
+            next +
+            '<Contents><Key>' +
+            item.key +
+            '</Key><Size>' +
+            new Blob([item.text]).size +
+            '</Size><ETag>&quot;test-etag&quot;</ETag></Contents></ListBucketResult>',
+        )
+      },
+    )
+  await page.context().addInitScript(() => {
     const service = (
       window as unknown as {
         localS3(
@@ -185,7 +189,38 @@ test('S3 逐项指出错误位置，CORS 仅包含当前来源、方法与请求
   expect(requests).toEqual([])
 })
 
-test('S3 仅在确认后合并分页结果，校验中途失败不写入，凭据不落盘，换桶和过期时保护本机', async ({
+test('七牛云提示 S3 空间名和签名区域，跨域设置可逐项复制且不带凭据', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 560 })
+  const { requests } = await begin(p)
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: (text: string) => document.body.setAttribute('data-copied', text) },
+    })
+  })
+  const endpoint = p.locator('#s3-endpoint')
+  const form = p.locator('.nl-s3-setup')
+  await endpoint.fill('https://notes.s3.cn-south-1.qiniucs.com/')
+  await expect(form).toContainText('S3 空间名')
+  await expect(form).toContainText('https://s3.cn-south-1.qiniucs.com')
+  await expect(form).toContainText('对应的区域为 cn-south-1')
+  await endpoint.fill('https://s3.cn-south-1.qiniucs.com')
+  await p.locator('#s3-region').fill('cn-south-1')
+  await expect(form).not.toContainText('对应的区域')
+  await form.locator('summary').click()
+  await form.getByRole('button', { name: '复制来源' }).click()
+  await expect(p.locator('body')).toHaveAttribute('data-copied', new URL(p.url()).origin)
+  const headers =
+    'Authorization\nContent-Type\nx-amz-content-sha256\nx-amz-date\nx-amz-security-token\nIf-Match\nIf-None-Match'
+  expect(await form.locator('pre').textContent()).toBe(headers)
+  await form.getByRole('button', { name: '复制允许的请求头' }).click()
+  await expect(p.locator('body')).toHaveAttribute('data-copied', headers)
+  expect(await panel(p).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await endpoint.fill('https://s3.cn-south-1.qiniucs.com.example.test')
+  await expect(form.getByRole('button', { name: '复制 CORS 规则' })).toBeVisible()
+  expect(requests).toEqual([])
+})
+
+test('S3 仅在确认后合并分页结果，校验中途失败不写入，凭据无明文，换桶和过期时保护本机', async ({
   page: p,
 }) => {
   await p.setViewportSize({ width: 320, height: 640 })
@@ -226,6 +261,7 @@ test('S3 仅在确认后合并分页结果，校验中途失败不写入，凭�
   await act(p, 'drive:disconnect').click()
   await submit(p)
   await expect(panel(p)).toContainText('未开启')
+  await act(p, 's3:edit').click()
   await credentials(p)
   await p.locator('#s3-bucket').fill('other-bucket')
   const before = requests.length
@@ -234,6 +270,188 @@ test('S3 仅在确认后合并分页结果，校验中途失败不写入，凭�
   await expect(panel(p)).toContainText('绑定另一处 S3')
   expect(requests).toHaveLength(before)
   expect(errors).toEqual([])
+})
+
+test('S3 只在确认后加密保存，自动连接使用加密位置，断开保留，删除后重开不再连接', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 600 })
+  const { requests, errors } = await begin(p)
+  await expect(p.locator('#s3-persist')).toBeChecked()
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  expect(await deviceContents(p)).not.toContain('ciphertext')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  const contents = await deviceContents(p)
+  expect(contents).toContain('ciphertext')
+  for (const value of Object.values(keys)) expect(contents).not.toContain(value)
+  // Editable location preferences must never redirect a signed request.
+  await p.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith(':s3-location'))!
+    const original = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(key, JSON.stringify({ ...original, endpoint: 'https://other.example.test' }))
+  })
+  const before = requests.length
+  await p.reload()
+  await stage(p, 'done')
+  expect(requests[before]).toBe('GET list')
+  expect(errors).toEqual([])
+  await expect(panel(p)).toContainText(target.endpoint)
+  await expect(act(p, 's3:delete')).toBeEnabled()
+  expect(await panel(p).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await act(p, 'drive:disconnect').click()
+  await submit(p)
+  await expect(act(p, 's3:restore')).toBeEnabled()
+  const inactive = requests.length
+  await p.reload()
+  await expect(act(p, 's3:restore')).toBeEnabled()
+  await p.clock.fastForward(120000)
+  expect(requests).toHaveLength(inactive)
+  await act(p, 's3:restore').click()
+  await stage(p, 'confirm')
+  expect(requests.slice(inactive)).toEqual(['GET probe'])
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  await act(p, 's3:delete').click()
+  await submit(p)
+  await expect(act(p, 's3:connect')).toBeVisible()
+  expect(await deviceContents(p)).not.toContain('ciphertext')
+  const removed = requests.length
+  await p.reload()
+  await expect(p.locator('#s3-secret-key')).toHaveValue('')
+  await expect(act(p, 's3:restore')).toHaveCount(0)
+  expect(requests).toHaveLength(removed)
+  expect(errors).toEqual([])
+})
+
+test('S3 手动模式重开、联网和前台均不请求，点一次同步，跨标签切换并删除凭据', async ({ page: p }) => {
+  const { requests, errors } = await begin(p)
+  await expect(act(p, 'sync:auto')).toHaveAttribute('aria-pressed', 'true')
+  await act(p, 'sync:manual').click()
+  await expect(act(p, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  await expect(panel(p)).not.toContainText('自动连接')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  const before = requests.length
+  await p.reload()
+  await expect(act(p, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+  await expect(act(p, 'drive:sync')).toBeEnabled()
+  await expect(panel(p)).toContainText('已关联')
+  await p.evaluate(() => {
+    window.dispatchEvent(new Event('online'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await p.clock.fastForward(120000)
+  expect(requests).toHaveLength(before)
+  await act(p, 'drive:sync').click()
+  await stage(p, 'done')
+  expect(requests[before]).toBe('GET list')
+  const after = requests.length
+  await p.clock.fastForward(120000)
+  const other = await p.context().newPage()
+  await other.goto(p.url())
+  await expect(act(other, 'sync:manual')).toHaveAttribute('aria-pressed', 'true')
+  expect(requests).toHaveLength(after)
+  await act(other, 'sync:auto').click()
+  await stage(other, 'done')
+  await expect(act(p, 'sync:auto')).toHaveAttribute('aria-pressed', 'true')
+  expect(requests.length).toBeGreaterThan(after)
+  await act(other, 's3:delete').click()
+  await submit(other)
+  await expect(act(other, 's3:connect')).toBeVisible()
+  await p.bringToFront()
+  await expect(act(p, 's3:connect')).toBeVisible()
+  const removed = requests.length
+  await p.clock.fastForward(120000)
+  expect(requests).toHaveLength(removed)
+  expect(await deviceContents(p)).not.toContain('ciphertext')
+  expect(errors).toEqual([])
+})
+
+test('S3 自动模式离线启动时保留连接，联网自动补同步', async ({ page: p }) => {
+  const { requests } = await begin(p)
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  const before = requests.length
+  await p.addInitScript(() =>
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }),
+  )
+  await p.reload()
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('当前离线')
+  expect(requests).toHaveLength(before)
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true })
+    window.dispatchEvent(new Event('online'))
+  })
+  await p.clock.fastForward(1500)
+  await stage(p, 'done')
+  expect(requests[before]).toBe('GET list')
+})
+
+test('本次使用只保留 S3 地址，刷新后不会自动发送请求', async ({ page: p }) => {
+  const { requests } = await begin(p)
+  await p.locator('#s3-persist').uncheck()
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  expect(await deviceContents(p)).not.toContain('ciphertext')
+  const previous = requests.length
+  await p.reload()
+  await expect(p.locator('#s3-endpoint')).toHaveValue(target.endpoint)
+  await expect(p.locator('#s3-secret-key')).toHaveValue('')
+  await expect(panel(p)).toContainText('需要重新连接')
+  expect(requests).toHaveLength(previous)
+})
+
+test('S3 加密失败不会退回明文，密文损坏时拒绝自动连接且本机可用', async ({ page: p }) => {
+  const { requests } = await begin(p)
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  await p.evaluate(() =>
+    Object.defineProperty(crypto.subtle, 'encrypt', {
+      value: () => Promise.reject(new Error('Storage unavailable')),
+      configurable: true,
+    }),
+  )
+  await act(p, 'drive:confirm').click()
+  await expect(panel(p)).toContainText('无法加密保存')
+  expect(requests).toEqual(['GET probe'])
+  const disk = await deviceContents(p)
+  for (const value of Object.values(keys)) expect(disk).not.toContain(value)
+  await p.evaluate(() => Reflect.deleteProperty(crypto.subtle, 'encrypt'))
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  await p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open('nianlun-journal')
+      req.onsuccess = () => resolve(req.result)
+    })
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('meta', 'readwrite')
+      const store = tx.objectStore('meta')
+      const head = store.get('head')
+      head.onsuccess = () => {
+        head.result.savedS3.ciphertext = 'AAAA'
+        store.put(head.result, 'head')
+      }
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+  })
+  const previous = requests.length
+  await p.reload()
+  await stage(p, 'error')
+  await expect(panel(p)).toContainText('无法解密')
+  expect(requests).toHaveLength(previous)
+  await nav(p, 'home')
+  await expect(sum(p)).toHaveText('40')
 })
 
 test('S3 连接错误可重试，拒绝异常列表和循环分页，切换服务后不再访问 S3', async ({ page: p }) => {

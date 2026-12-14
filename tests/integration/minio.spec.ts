@@ -32,19 +32,12 @@ async function stage(page: Page, name: string) {
     })
     .toBe(name)
 }
-async function setup(page: Page, endpoint: string, first = true) {
+async function setup(page: Page, endpoint: string) {
   await nav(page, 'settings')
-  if (first) {
-    await act(page, 'sync:s3').click()
-    await page.locator('#s3-endpoint').fill(endpoint)
-    await page.locator('#s3-bucket').fill(bucket)
-    await page.locator('#s3-prefix').fill(prefix)
-  } else {
-    await expect(page.locator('#s3-endpoint')).toHaveValue(endpoint)
-    await expect(page.locator('#s3-prefix')).toHaveValue(prefix)
-    await expect(page.locator('#s3-access-key')).toHaveValue('')
-    await expect(page.locator('#s3-secret-key')).toHaveValue('')
-  }
+  await act(page, 'sync:s3').click()
+  await page.locator('#s3-endpoint').fill(endpoint)
+  await page.locator('#s3-bucket').fill(bucket)
+  await page.locator('#s3-prefix').fill(prefix)
   await page.locator('#s3-access-key').fill(keys.accessKeyId)
   await page.locator('#s3-secret-key').fill(keys.secretAccessKey)
   await act(page, 's3:connect').click()
@@ -169,10 +162,12 @@ test('MinIO 上验证签名、中文目录、跨设备离线合并、冲突、�
       for (const key of Object.values(keys)) {
         expect((backup + settings).includes(key)).toBe(false)
       }
+      const beforeRestart = requests.length
       await a.reload()
-      await expect(panel(a)).toContainText('需要重新连接')
-      await setup(a, endpoint, false)
-      await confirm(a)
+      await stage(a, 'done')
+      await expect(panel(a)).toContainText('凭据已加密保存在本机')
+      expect(requests.slice(beforeRestart)).toContain('GET /' + bucket + '/')
+      await expect(a.locator('#s3-secret-key')).toHaveCount(0)
       await nav(a, 'home')
       await a.locator('.nl-entry').filter({ hasText: '乙的版本' }).click()
       await a.getByLabel('删除这笔记录', { exact: true }).click()
@@ -185,6 +180,21 @@ test('MinIO 上验证签名、中文目录、跨设备离线合并、冲突、�
       await submit(a)
       await expect(panel(a)).toContainText('未开启')
       await expect(act(a, 'sync:drive')).toBeEnabled()
+      const paused = requests.length
+      await a.reload()
+      await expect(act(a, 's3:restore')).toBeEnabled()
+      expect(requests).toHaveLength(paused)
+      await act(a, 's3:restore').click()
+      await stage(a, 'confirm')
+      await confirm(a)
+      await act(a, 's3:delete').click()
+      await submit(a)
+      await expect(act(a, 's3:restore')).toHaveCount(0)
+      await expect(a.locator('#s3-secret-key')).toHaveValue('')
+      await a.reload()
+      await expect(a.locator('#s3-endpoint')).toHaveValue(endpoint)
+      await expect(a.locator('#s3-prefix')).toHaveValue(prefix)
+      await expect(a.locator('#s3-access-key')).toHaveValue('')
     } finally {
       await b.close()
     }

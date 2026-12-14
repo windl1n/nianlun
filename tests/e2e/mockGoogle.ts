@@ -97,7 +97,8 @@ export class GoogleMock {
       return {requestAccessToken(q){
         if(blockPopup){blockPopup=false;c.error_callback({type:'popup_failed_to_open'});return}
         if(c.client_id.startsWith('7777-other')){c.callback({error:'origin_mismatch'});return}
-        if(q.prompt!=='select_account')throw Error('Expected account choice')
+        if(q.prompt!=='select_account' && q.prompt!=='')throw Error('Unexpected prompt')
+        document.documentElement.dataset.oauthPrompt=q.prompt
         if(!${this.consent}){c.error_callback({type:'popup_closed'});return}
         c.callback({access_token:'${this.token}',scope:c.scope,expires_in:${this.ttl}})
       }}
