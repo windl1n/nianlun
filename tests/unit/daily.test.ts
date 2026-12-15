@@ -1,12 +1,35 @@
 import { expect, test } from 'vitest'
 import { Journal, matches } from '../../src/domain/journal'
-import { currentRound, keyOf, type Activity } from '../../src/domain/model'
+import { currentRound, keyOf, preferencesSchema, defaults, type Activity } from '../../src/domain/model'
 import { binsFor, stepForBlocks, weeksInYear, ratioText } from '../../src/domain/period'
 import { fixture, entry } from '../fixtures'
 import { initialRows, exportFile, decodeFile } from '../../src/domain/backup'
 import { examples } from '../../src/domain/demo'
 import { monday, normalizeDay, plus, daysIn } from '../../src/domain/calendar'
 const today = '2026-12-13'
+test('旧备份保留原有偏好形状，未知主题和活动页选项分别回退', () => {
+  const old = defaults()
+  expect(preferencesSchema.parse(old)).toStrictEqual(old)
+  expect(preferencesSchema.parse({ ...old, theme: 'future', activityTab: 'all' })).toMatchObject({
+    theme: undefined,
+    activityTab: 'all',
+  })
+  expect(preferencesSchema.parse({ ...old, theme: 'clay', activityTab: 'pause' })).toMatchObject({
+    theme: 'clay',
+    activityTab: undefined,
+  })
+})
+test('查看历史进度包含当天修正，再来一遍后当前进度从零开始', () => {
+  const rows = fixture([
+    entry('watch', { a: 't', date: '2026-12-10', pos: 7 }),
+    { kind: 'correction', id: 'fix', a: 't', date: '2026-12-10', round: 'first', ord: 2, pos: 8 },
+  ])
+  const db = new Journal(rows)
+  const activity = { ...db.activity('t'), rounds: ['first', 'again'] }
+  expect(db.progressAt(activity, '2026-12-09', today)).toBe(0)
+  expect(db.progressAt(activity, '2026-12-10', today)).toBe(8)
+  expect(db.progressAt(activity, today, today)).toBe(0)
+})
 const ledger = () => {
   const rows = [10, 20, 20, 20, 20].map((min, i) =>
     entry('p' + i, { min, ord: i, date: plus('2026-12-07', [0, 1, 3, 6, 6][i]) }),

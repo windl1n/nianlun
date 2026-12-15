@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { expect } from '@playwright/test'
 import sharp from 'sharp'
-import { appId, shell, cold, act, out, shot, webView } from './device.mjs'
+import { appId, shell, cold, act, out, shot, webView, pixelMatches } from './device.mjs'
 assert.equal(appId, 'app.nianlun.trial')
 // Pixel comparison avoids AOSP UiAutomation's intermittent null root. Read
 // the static week table on each known emulator. Ignore the system clock,
@@ -30,17 +30,15 @@ async function week(name) {
     .raw()
     .toBuffer()
 }
+let isBadge, isInk, isFilled
 function showsWeek(pixels) {
   let badge = 0,
     ink = 0,
     selected = 0
   for (let i = 0; i < pixels.length; i += 4) {
-    const r = pixels[i],
-      g = pixels[i + 1],
-      b = pixels[i + 2]
-    if (r < 50 && g > 65 && g < 110 && b > 50 && b < 95) badge++
-    if (r < 60 && g < 70 && b < 70) ink++
-    if (r >= 212 && r <= 222 && g >= 230 && g <= 240 && b >= 224 && b <= 234) selected++
+    if (isBadge(pixels, i)) badge++
+    if (isInk(pixels, i, 25)) ink++
+    if (isFilled(pixels, i)) selected++
   }
   // Today's filled circle, the day/activity text, and the filled 40-minute cell.
   return badge > 650 && ink > 600 && selected > 1000
@@ -50,6 +48,9 @@ await webView(async (page) => {
   await expect(page.locator('.nl-table-row.foot .nl-sum')).toHaveText('40')
   await expect(page.locator('.nl-stream')).toContainText('音阶 2')
   await expect(page.locator('.nl-cell.chosen')).toHaveText('40')
+  isBadge = await pixelMatches(page.locator('.nl-date.chosen b'))
+  isInk = await pixelMatches(page.locator('.nl-activity-name'), 'color')
+  isFilled = await pixelMatches(page.locator('.nl-cell.chosen span'))
 })
 let reference
 await expect

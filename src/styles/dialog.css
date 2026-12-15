@@ -141,9 +141,9 @@
   height: var(--row);
   flex: none;
   scroll-snap-align: center;
-  scroll-snap-stop: always;
   cursor: ns-resize;
-  font: 500 26px/1 var(--numbers);
+  font: 550 26px/1 var(--numbers);
+  transition: color 100ms;
   color: var(--quiet);
   touch-action: pan-y;
   user-select: none;
@@ -158,9 +158,13 @@
   background: var(--highlight);
   border-radius: 12px;
 }
+#treediary .nl-scroll button span {
+  transition: transform 120ms ease-out;
+}
+#treediary .nl-scroll button.sel span {
+  transform: scale(1.35);
+}
 #treediary .nl-scroll button.sel {
-  font-size: 36px;
-  font-weight: 600;
   color: var(--forest);
 }
 #treediary .small .nl-band {
@@ -172,8 +176,6 @@
 }
 #treediary .small .nl-scroll button.sel {
   color: var(--sub);
-  font-size: 23px;
-  font-weight: 500;
 }
 #treediary .nl-note-field,
 #treediary .nl-pos {
@@ -199,6 +201,23 @@
 }
 #treediary .nl-note-field input::placeholder {
   color: var(--quiet);
+}
+#treediary .nl-note-field:focus-within {
+  border-color: var(--forest);
+}
+#treediary .nl-entry-finish {
+  flex: none;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 9px;
+  margin-right: -10px;
+  font-size: 13px;
+  color: var(--sub);
+  border-radius: 9px;
+}
+#treediary .nl-entry-finish[aria-pressed='true'] {
+  color: var(--forest);
+  background: var(--highlight);
 }
 #treediary .nl-pos label {
   flex: 1;

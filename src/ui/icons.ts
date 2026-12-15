@@ -1,5 +1,6 @@
 import {
   Search,
+  Circle,
   CircleDot,
   CirclePause,
   Funnel,
@@ -83,6 +84,7 @@ import {
 import { h, defineComponent } from 'vue'
 const nodes: Record<string, typeof Piano> = {
   search: Search,
+  circle: Circle,
   'circle-dot': CircleDot,
   'circle-pause': CirclePause,
   funnel: Funnel,

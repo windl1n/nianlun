@@ -1,4 +1,5 @@
-import { shapes, tones, type Category } from '../domain/model'
+import { shapes, tones, type Category, type Theme } from '../domain/model'
+export const themeLabels: Record<Theme, string> = { mist: '晴岚', clay: '暖陶', forest: '松林' }
 export const shapeLabels = [
   '钢琴',
   '书本',

@@ -46,6 +46,7 @@ const matrix = computed(() => {
     a: Activity
     type: string
     name: string
+    position?: number
     cells: number[]
     total: number
     single: boolean
@@ -63,6 +64,8 @@ const matrix = computed(() => {
       a,
       type,
       name,
+      position:
+        !isGroup && a.unit ? db.progressAt(a, view.focus || week.value[6], today.value) : undefined,
       cells,
       total: cells.reduce((a, b) => a + b),
       single: children.length === 1,
@@ -189,13 +192,26 @@ function toggle(a: Activity, group: boolean) {
           class="nl-activity-name"
           :data-act="row.type === 'category' ? 'group:' + row.a.cat : 'detail:' + row.a.id"
           :aria-label="(row.type === 'category' ? '展开或收起' : '查看') + row.name"
+          :aria-description="
+            row.position == null
+              ? undefined
+              : '进度 ' + row.position + (row.a.total ? ' / ' + row.a.total : '') + ' ' + row.a.unit
+          "
           :aria-expanded="row.type === 'category' ? !row.collapsed : undefined"
           @click="toggle(row.a, row.type === 'category')"
         >
           <Icon
             v-if="row.type === 'category'"
             :name="row.collapsed ? 'chevron-right' : 'chevron-down'"
-          /><Chip v-else :item="row.a" small /><span>{{ row.name }}</span>
+          /><Chip v-else :item="row.a" small />
+          <span v-if="row.position != null" class="nl-week-activity">
+            <span>{{ row.name }}</span>
+            <small>{{ row.position }}{{ row.a.total ? '/' + row.a.total : '' }} {{ row.a.unit }}</small>
+            <span v-if="row.a.total" class="nl-meter" aria-hidden="true">
+              <span :style="{ width: Math.min(100, (row.position / row.a.total) * 100) + '%' }" />
+            </span>
+          </span>
+          <span v-else>{{ row.name }}</span>
         </button>
         <button
           v-for="(d, i) in week"

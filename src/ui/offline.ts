@@ -3,6 +3,8 @@ import { native, busy, modal, confirmBox, inform } from './store'
 import { syncState, inFlight, review } from './cloud'
 export const offline = ref<'pending' | 'ready' | 'failed' | 'native'>(native ? 'native' : 'pending')
 export const canUpdate = ref(false)
+export const checking = ref(false)
+export const upToDate = ref(false)
 interface InstallEvent extends Event {
   prompt(): Promise<void>
 }
@@ -115,6 +117,9 @@ export async function registerOffline() {
   }
 }
 export async function checkUpdate() {
+  if (checking.value || native) return
+  checking.value = true
+  upToDate.value = false
   try {
     if (!registration || (!registration.active && offline.value === 'failed')) {
       await registerOffline()
@@ -126,9 +131,12 @@ export async function checkUpdate() {
       inform(ok ? '离线资源已恢复' : '暂时无法缓存，请检查网络和浏览器存储空间')
       return
     }
-    inform(registration.installing || registration.waiting ? '有新版本，正在准备更新' : '已检查更新')
+    upToDate.value = !registration.installing && !registration.waiting && !canUpdate.value
+    inform(upToDate.value ? '网页已是最新版本' : '有新版本，正在准备更新')
   } catch {
     inform('暂时无法检查更新，请联网后重试')
+  } finally {
+    checking.value = false
   }
 }
 export function activateUpdate() {

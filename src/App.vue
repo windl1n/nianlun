@@ -14,6 +14,7 @@ import {
   toast,
   switchDemo,
   snapshot,
+  theme,
   demo,
   native,
   navigate,
@@ -25,6 +26,7 @@ import Home from './components/Home.vue'
 import Activities from './components/Activities.vue'
 import Ring from './components/Ring.vue'
 import Settings from './components/Settings.vue'
+import SyncStatus from './components/SyncStatus.vue'
 import Failure from './components/Failure.vue'
 import Sheet from './components/Sheet.vue'
 import EntryDialog from './components/EntryDialog.vue'
@@ -44,6 +46,17 @@ const nav = [
 const sim = ref(false),
   scrolling = ref(false)
 const slowStart = ref(false)
+watch(
+  theme,
+  (key) => {
+    const root = document.getElementById('treediary')!
+    root.dataset.theme = key
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--sky').trim())
+  },
+  { immediate: true },
+)
 let timer: ReturnType<typeof setTimeout>
 function onScroll() {
   if (view.page !== 'home' || modal.value || document.getElementById('treediary')!.clientWidth > 640)
@@ -89,7 +102,9 @@ onMounted(async () => {
   if (native) {
     await MobileApp.addListener('backButton', () => {
       const dialog = Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+      const status = document.querySelector<HTMLDetailsElement>('.nl-status[open]')
       if (dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+      else if (status) status.open = false
       else if (view.page !== 'home') navigate('home')
       else void MobileApp.minimizeApp()
     })
@@ -143,9 +158,16 @@ onMounted(async () => {
           </template>
         </div>
         <div class="nl-top-actions">
-          <button v-if="!sim && !native" class="nl-sim" data-act="sim" @click="simulate">
-            <Icon name="smartphone" />手机预览
+          <button
+            v-if="!sim && !native"
+            class="nl-sim"
+            data-act="sim"
+            aria-label="手机预览"
+            @click="simulate"
+          >
+            <Icon name="smartphone" /><span>手机预览</span>
           </button>
+          <SyncStatus v-if="!demo" />
           <button class="nl-pri nl-head-add" data-act="quick" @click="quick()">
             <Icon name="plus" />记一笔
           </button>

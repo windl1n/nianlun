@@ -6,6 +6,30 @@ import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
+test('顶部查看网页版本和离线状态，支持检查更新、键盘和点按外部关闭', async ({ page: p, context }) => {
+  await p.setViewportSize({ width: 320, height: 640 })
+  await p.goto(process.env.NIANLUN_TEST_URL!)
+  const badge = act(p, 'status')
+  const pop = p.locator('.nl-status-pop')
+  await expect(badge).toHaveText('仅本机')
+  await badge.click()
+  await expect(pop).toBeInViewport({ ratio: 0.99 })
+  await expect(act(p, 'status:check')).toBeEnabled()
+  await act(p, 'status:check').click()
+  await expect(badge).toHaveText('已是最新版')
+  await expect(pop).toContainText('仅本机')
+  await p.keyboard.press('Escape')
+  await expect(pop).toBeHidden()
+  await expect(badge).toBeFocused()
+  await context.setOffline(true)
+  await expect(badge).toHaveText('离线中')
+  await badge.click()
+  await expect(act(p, 'status:check')).toBeDisabled()
+  await p.locator('.nl-logo').click()
+  await expect(pop).toBeHidden()
+  await context.setOffline(false)
+})
+
 for (const base of ['/nianlun/', '/journal-test.v1/', '/']) {
   test(
     '静态子路径 ' + base + ' 资源、清单、安装、升级与离线路由保留手记',

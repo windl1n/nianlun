@@ -8,7 +8,7 @@ import {
 } from '../domain/model'
 import { byTime, fmt, statusText, sum } from '../domain/journal'
 import type { Plan } from '../sync/merge'
-import { appearance } from './appearance'
+import { appearance, themeLabels } from './appearance'
 
 // Conflict review may include entities that have never been seen locally.
 // Build display names from all proposed versions. Only count unambiguous
@@ -88,6 +88,8 @@ export function describePlan(plan: Plan) {
         return list([
           item.step + ' 分钟',
           item.groups ? '按分类' : '按活动',
+          themeLabels[item.theme ?? 'mist'] + '主题',
+          '活动默认显示' + (item.activityTab === 'all' ? '全部' : '进行中'),
           item.closed.length
             ? '折叠 ' + item.closed.map((c) => name('category', c)).join('、')
             : '分类全部展开',

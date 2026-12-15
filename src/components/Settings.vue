@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { Icon } from '../ui/icons'
-import { steps, statFields, readStats, type StatKey, type Stats } from '../domain/model'
+import { steps, themes, statFields, readStats, type StatKey, type Stats } from '../domain/model'
+import { themeLabels } from '../ui/appearance'
 import {
   busy,
   demo,
   snapshot,
   switchDemo,
   journal,
+  theme,
+  activityTab,
   native,
   updatePrefs,
   jumpSettings,
@@ -19,6 +22,7 @@ import {
   canUpdate,
   activateUpdate,
   checkUpdate,
+  checking,
   canInstall,
   installApp,
   verifyOffline,
@@ -66,8 +70,45 @@ function reset() {
         </button>
       </div>
     </div>
+    <section class="nl-block nl-set nl-theme-picker">
+      <div class="nl-block-title">
+        <h2>主题</h2>
+        <span class="nl-quiet">明暗跟随系统</span>
+      </div>
+      <div role="group" aria-label="主题" class="nl-themes">
+        <button
+          v-for="key in themes"
+          :key="key"
+          :data-theme="key"
+          :data-act="'theme:' + key"
+          :aria-pressed="theme === key"
+          :disabled="busy"
+          @click="theme !== key && updatePrefs({ theme: key })"
+        >
+          <span class="nl-palette" aria-hidden="true"><i /><i /><i /></span>
+          <span>{{ themeLabels[key] }}</span>
+          <Icon v-if="theme === key" name="check" />
+        </button>
+      </div>
+    </section>
     <section class="nl-block nl-set">
       <h2>记录偏好</h2>
+      <div class="nl-setting">
+        <div><b>活动页默认显示</b><small>每次进入活动页时使用。临时切换不改变默认值。</small></div>
+        <div class="nl-seg nl-default-tab" role="group" aria-label="活动页默认显示">
+          <button
+            v-for="tab in ['all', 'active'] as const"
+            :key="tab"
+            :class="{ on: activityTab === tab }"
+            :aria-pressed="activityTab === tab"
+            :data-act="'default-tab:' + tab"
+            :disabled="busy"
+            @click="activityTab !== tab && updatePrefs({ activityTab: tab })"
+          >
+            {{ tab === 'all' ? '全部' : '进行中' }}
+          </button>
+        </div>
+      </div>
       <div class="nl-setting">
         <div><b>基础时间单位</b><small>设置时长滚轮的间隔。可在活动中单独调整。</small></div>
         <select
@@ -221,8 +262,15 @@ function reset() {
         <button v-if="canUpdate" class="nl-secondary" @click="activateUpdate" :disabled="busy">
           立即更新
         </button>
-        <button v-else class="nl-link" @click="checkUpdate" :disabled="offline === 'pending'">
-          <Icon name="refresh-cw" />{{ offline === 'failed' ? '重试缓存' : '检查更新' }}
+        <button
+          v-else
+          class="nl-link"
+          @click="checkUpdate"
+          :disabled="checking || offline === 'pending'"
+        >
+          <Icon name="refresh-cw" />{{
+            checking ? '检查中…' : offline === 'failed' ? '重试缓存' : '检查更新'
+          }}
         </button>
       </div>
       <div v-if="canInstall && offline === 'ready'" class="nl-setting">
@@ -230,7 +278,7 @@ function reset() {
         <button class="nl-secondary" :disabled="busy" @click="installApp">安装应用</button>
       </div>
     </section>
-    <section v-if="native" class="nl-block nl-set">
+    <section v-if="native" id="nl-update" tabindex="-1" class="nl-block nl-set">
       <h2>应用更新</h2>
       <div class="nl-setting">
         <div>

@@ -128,6 +128,11 @@ export class Journal {
   rowsFor = (a: Activity) => this.byActivity.get(a.id) ?? []
   progress = (a: Activity, round = currentRound(a), until = '9999-12-31') =>
     this.positions.get(a.id)?.find((r) => r.round === round && r.date <= until)?.pos ?? 0
+  // Historical views use the position recorded then, even after starting a new round.
+  progressAt = (a: Activity, day: string, today: string) =>
+    day < today
+      ? (this.positions.get(a.id)?.find((r) => r.date <= day)?.pos ?? 0)
+      : this.progress(a, currentRound(a), today)
   position = (a: Activity, round = currentRound(a)) =>
     a.unit ? this.progress(a, round) + (a.total ? ' / ' + a.total : '') + ' ' + a.unit : ''
   actual = (r: Entry, weighted = false) =>

@@ -36,8 +36,8 @@ export function pwa(base: string): Plugin {
         description: '记录时间与进度，用年轮回顾长期投入。',
         start_url: './',
         display: 'standalone',
-        theme_color: '#195845',
-        background_color: '#f6f7f3',
+        theme_color: '#324a7e',
+        background_color: '#f4f6fb',
         icons: [192, 512]
           .map((size) => ({
             src: 'icon-' + size + '.png',

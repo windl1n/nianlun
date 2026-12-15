@@ -2,6 +2,8 @@ import { z } from './schema'
 import { validDate } from './calendar'
 
 export const steps = [1, 5, 10, 15, 20, 25, 30, 45, 60] as const
+export const themes = ['mist', 'clay', 'forest'] as const
+export type Theme = (typeof themes)[number]
 export const tones = ['pine', 'ochre', 'lilac', 'blue', 'rose', 'bronze'] as const
 export const shapes = [
   'piano',
@@ -189,6 +191,9 @@ export const preferencesSchema = z.object({
   groups: z.boolean(),
   closed: idList,
   stats: z.unknown().transform(readStats),
+  // Keep older format-2 rows unchanged until a preference is explicitly saved.
+  theme: z.enum(themes).optional().catch(undefined),
+  activityTab: z.enum(['active', 'all']).optional().catch(undefined),
 })
 export const bodySchema = z.discriminatedUnion('kind', [
   categorySchema,

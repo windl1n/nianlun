@@ -506,8 +506,8 @@
   justify-content: flex-start;
   align-self: stretch;
   position: relative;
-  background: #245b4a;
-  color: #f5f7e9;
+  background: var(--sky);
+  color: #fff;
   padding: 25px var(--pad);
   overflow: hidden;
   border-radius: var(--radius);
@@ -537,7 +537,7 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 400;
-  color: #e1eddf;
+  color: #ffffffed;
 }
 #treediary .nl-forest-link svg:not(#nl-stats-graph) {
   width: 16px;
@@ -579,7 +579,7 @@
 }
 #treediary .nl-forest-n > span {
   font-size: 13px;
-  color: #e8f1e2;
+  color: #fffffff2;
   letter-spacing: 0.03em;
 }
 #treediary .nl-mobile-sum {

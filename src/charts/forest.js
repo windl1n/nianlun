@@ -17,7 +17,9 @@ export function paintForest(c, small) {
     g.addColorStop(1, bottom)
     return g
   }
-  ctx.fillStyle = wash('#174c41', '#467661', 0, h * 0.74)
+  const colors = getComputedStyle(c)
+  const color = (name) => colors.getPropertyValue(name).trim()
+  ctx.fillStyle = wash(color('--sky'), color('--horizon'), 0, h * 0.74)
   ctx.fillRect(0, 0, w, h)
   const glow = ctx.createRadialGradient(w * 0.72, h * 0.69, 2, w * 0.72, h * 0.69, w * 0.7)
   glow.addColorStop(0, '#efcd8882')
@@ -53,8 +55,8 @@ export function paintForest(c, small) {
     }
     ctx.fill()
   }
-  const palette = ['#9aaf90', '#7a9a81', '#5b8776', '#396c5f', '#24574f', '#12473f', '#0c3935']
-  for (let i = 0; i < 7; i++) {
+  const palette = color('--ridges').split(/\s+/)
+  for (let i = 0; i < palette.length; i++) {
     let high = ridge(h * 0.108, 5),
       mid = ridge(h * 0.029, 24),
       lo = ridge(h * 0.012, 90),
@@ -68,7 +70,7 @@ export function paintForest(c, small) {
       mid(x) +
       lo(x) +
       fine(x)
-    ctx.fillStyle = wash(palette[i], i < 5 ? '#79a48e' : palette[i], h * 0.75, h * 0.99)
+    ctx.fillStyle = wash(palette[i], i < 5 ? palette[1] : palette[i], h * 0.75, h * 0.99)
     ctx.beginPath()
     ctx.moveTo(-5, h + 2)
     for (let x = 0; x <= w; x += 1) ctx.lineTo(x, land(x))
@@ -81,7 +83,7 @@ export function paintForest(c, small) {
         fir(x, land(x) + 3, h0)
       }
   }
-  ctx.fillStyle = '#092f2d'
+  ctx.fillStyle = color('--trees')
   if (!small)
     for (let k = 0; k < 58; k++) {
       let x = k < 30 ? rand() * w * 0.39 : w - rand() * w * 0.34

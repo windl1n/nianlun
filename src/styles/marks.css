@@ -124,11 +124,11 @@
   border-top: 1px solid var(--line);
   padding-top: 6px;
 }
-#treediary .nl-ring-box[data-style='steps'] .nl-wheel-figure,
-#treediary .nl-ring-box[data-style='weeks'] .nl-wheel-figure {
+#treediary[data-theme='forest'] .nl-ring-box[data-style='steps'] .nl-wheel-figure,
+#treediary[data-theme='forest'] .nl-ring-box[data-style='weeks'] .nl-wheel-figure {
   --terrain: light-dark(#edf4ee, #24372f);
 }
-#treediary .nl-ring-box[data-style='petals'] .nl-wheel-figure {
+#treediary[data-theme='forest'] .nl-ring-box[data-style='petals'] .nl-wheel-figure {
   --terrain: light-dark(#edf4ef, #273b32);
 }
 #treediary .nl-week-links {
@@ -167,7 +167,7 @@
   text-align: end;
   margin-top: 6px;
 }
-#treediary .nl-stack {
+#treediary[data-theme='forest'] .nl-stack {
   --level0: light-dark(#ebf0ed, #293733);
   --level1: light-dark(#cce7c7, #335951);
   --level2: light-dark(#89cca0, #387e6a);

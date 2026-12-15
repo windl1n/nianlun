@@ -4,6 +4,43 @@ import { readStats } from '../../src/domain/model'
 import { fixture, entry } from '../fixtures'
 import { Journal } from '../../src/domain/journal'
 
+test('主题和活动页默认筛选跨重开与导入保留，临时切换只影响这次浏览', async ({ page: p }) => {
+  await boot(p)
+  await restoreJSON(p, exportFile(fixture()))
+  const root = p.locator('#treediary')
+  await expect(root).toHaveAttribute('data-theme', 'mist')
+  await expect(act(p, 'default-tab:active')).toHaveAttribute('aria-pressed', 'true')
+  const ink = () => root.evaluate((el) => getComputedStyle(el).color)
+  const colors = new Set([await ink()])
+  for (const theme of ['forest', 'clay']) {
+    await act(p, 'theme:' + theme).click()
+    await expect(root).toHaveAttribute('data-theme', theme)
+    colors.add(await ink())
+  }
+  expect(colors.size).toBe(3)
+  await act(p, 'default-tab:all').click()
+  await expect(act(p, 'default-tab:all')).toHaveAttribute('aria-pressed', 'true')
+  await nav(p, 'activities')
+  await expect(act(p, 'tab:all')).toHaveAttribute('aria-pressed', 'true')
+  await act(p, 'tab:pause').click()
+  await expect(act(p, 'tab:pause')).toHaveAttribute('aria-pressed', 'true')
+  await nav(p, 'home')
+  await nav(p, 'activities')
+  await expect(act(p, 'tab:all')).toHaveAttribute('aria-pressed', 'true')
+  await p.reload()
+  await expect(root).toHaveAttribute('data-theme', 'clay')
+  await expect(act(p, 'tab:all')).toHaveAttribute('aria-pressed', 'true')
+  const backup = await file(p)
+  await act(p, 'theme:mist').click()
+  await act(p, 'default-tab:active').click()
+  await expect(act(p, 'default-tab:active')).toHaveAttribute('aria-pressed', 'true')
+  await nav(p, 'activities')
+  await expect(act(p, 'tab:active')).toHaveAttribute('aria-pressed', 'true')
+  await restoreJSON(p, backup)
+  await expect(act(p, 'theme:clay')).toHaveAttribute('aria-pressed', 'true')
+  await expect(act(p, 'default-tab:all')).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('九项偏好跨重开、临时覆盖与入口、有效度回退、重置撤销和导入', async ({ page: p }) => {
   await boot(p)
   await restoreJSON(

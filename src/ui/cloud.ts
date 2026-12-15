@@ -1,4 +1,4 @@
-import { computed, reactive, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { type Key } from '../domain/model'
 import { Conflict, type SealedS3, type Snapshot } from '../storage/repository'
 import { openSavedS3, sealS3, type S3Login } from '../storage/s3Credentials'
@@ -56,6 +56,7 @@ export const syncState = reactive({
 })
 export const review = shallowRef<Review | null>(null)
 export const linked = computed(() => !demo.value && !!snapshot.value?.head.linked)
+export const online = ref(navigator.onLine)
 export const manualSync = computed(() => !!snapshot.value?.head.manualSync)
 export const inFlight = computed(() =>
   ['probing', 'restoring', 'preparing', 'authorizing', 'linking', 'running', 'disconnecting'].includes(
@@ -591,7 +592,9 @@ export function startSync() {
     }
     if (dirty.value) schedule(3500)
   })
+  window.addEventListener('offline', () => (online.value = false))
   window.addEventListener('online', () => {
+    online.value = true
     resume()
     schedule(400)
   })

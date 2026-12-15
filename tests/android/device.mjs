@@ -46,7 +46,9 @@ export async function webView(callback) {
     p.setDefaultTimeout(8000)
     const errors = []
     p.on('pageerror', (err) => errors.push(err.message))
-    await p.locator('.nl-app').waitFor()
+    // A cold emulator starts the WebView and opens SQLite before the first
+    // frame. Use the same budget as the independent screenshot check.
+    await p.locator('.nl-app').waitFor({ timeout: 15000 })
     assert.equal(new URL(p.url()).origin, 'https://localhost')
     assert.equal(await p.evaluate(() => window.Capacitor?.getPlatform()), 'android')
     await callback(p)
@@ -65,6 +67,21 @@ export function cold() {
   assert.match(result, /LaunchState: COLD/)
 }
 export const act = (p, k) => p.locator('[data-act="' + k + '"]:visible').first()
+// Resolve the actual theme, including light-dark() and color-mix(), to screenshot RGB.
+export const pixelMatches = async (locator, property = 'backgroundColor') => {
+  const [r, g, b] = await locator.evaluate((element, property) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = getComputedStyle(element)[property]
+    ctx.fillRect(0, 0, 1, 1)
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data)
+  }, property)
+  return (data, offset, tolerance = 6) =>
+    Math.abs(data[offset] - r) < tolerance &&
+    Math.abs(data[offset + 1] - g) < tolerance &&
+    Math.abs(data[offset + 2] - b) < tolerance
+}
 export const back = () => shell('input', 'keyevent', '4')
 export const tree = () => {
   const file = '/sdcard/nianlun-qa-ui.xml'

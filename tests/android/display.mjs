@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import sharp from 'sharp'
 import { setTimeout as delay } from 'node:timers/promises'
 process.env.NIANLUN_TEST_AVD = '1'
-const { appId, shell, cold, act, out, shot, webView } = await import('./device.mjs')
+const { appId, shell, cold, act, out, shot, webView, pixelMatches } = await import('./device.mjs')
 assert.equal(appId, 'app.nianlun.trial.uitest')
 const night = shell('cmd', 'uimode', 'night').match(/Night mode: (no|yes|auto)$/)?.[1]
 const mode = shell('wm', 'user-rotation')
@@ -14,7 +14,7 @@ assert(night && /^(free|lock [0-3])$/.test(mode) && /^[0-3]$/.test(rotation) && 
 // Android may resize the WebView before its rotated buffer is on screen.
 // In this fixture the dark save button fills about 4–6% of the screenshot
 // on the right. The old portrait frame cropped in landscape has no such fill.
-async function renderedLandscape() {
+async function renderedLandscape(isButton) {
   shot('display-landscape-editor')
   const { data, info } = await sharp(out + 'display-landscape-editor.png')
     .ensureAlpha()
@@ -24,18 +24,17 @@ async function renderedLandscape() {
   let count = 0
   for (let i = 0; i < data.length; i += 4) {
     if ((i / 4) % info.width < info.width / 2) continue
-    if (
-      Math.abs(data[i] - 164) < 10 &&
-      Math.abs(data[i + 1] - 226) < 10 &&
-      Math.abs(data[i + 2] - 189) < 10
-    )
-      count++
+    if (isButton(data, i, 10)) count++
   }
   return count / (info.width * info.height)
 }
 async function verifyHitTargets(p) {
   const hit = await p.evaluate(() => {
-    const nodes = [...document.querySelectorAll('.nl-cell, [data-act="quick"], nav button, .nl-cog')]
+    const nodes = [
+      ...document.querySelectorAll(
+        '.nl-cell, [data-act="quick"], [data-act="status"], nav button, .nl-cog',
+      ),
+    ]
     const visible = nodes.filter((el) => el.getClientRects().length)
     return {
       actions: visible.filter((el) => el.matches('[data-act="quick"]')).length,
@@ -81,9 +80,10 @@ try {
       await delay(400)
       const layout = await getLayout(p)
       console.log(label, JSON.stringify(layout))
-      if (label === 'landscape-editor')
-        await expect.poll(renderedLandscape, { timeout: 12000 }).toBeGreaterThan(0.02)
-      else shot('display-' + label)
+      if (label === 'landscape-editor') {
+        const isButton = await pixelMatches(p.locator('#nl-save-entry'))
+        await expect.poll(() => renderedLandscape(isButton), { timeout: 12000 }).toBeGreaterThan(0.02)
+      } else shot('display-' + label)
       assert(layout.dark)
       assert.deepEqual(layout.overflow, [])
     }
@@ -96,7 +96,27 @@ try {
     await check('dark-years')
     await act(p, 'page:settings').click()
     await check('dark-settings')
-    await act(p, 'page:home').click()
+    // Use a three-digit position even early in the week, when the demo has fewer pages.
+    await act(p, 'demo').click()
+    await expect(p.locator('.nl-demo')).toBeVisible()
+    const book = p.locator('.nl-table-row').filter({ hasText: '百年孤独' })
+    await book.locator('.nl-cell.chosen').click()
+    await p.locator('#nl-pos').fill('126')
+    await p.locator('#nl-save-entry').click()
+    const progress = book.locator('.nl-week-activity small')
+    for (const layout of ['flat', 'grouped']) {
+      if (layout === 'grouped') {
+        await act(p, 'grouping').click()
+        await expect(book).toHaveClass(/\bsub\b/)
+      }
+      await expect(progress).toHaveText('126/360 页')
+      await expect(progress).toBeVisible()
+      assert(await progress.evaluate((el) => el.scrollWidth <= el.clientWidth))
+      await check('progress-' + layout)
+    }
+    await p.locator('.nl-demo button').click()
+    await expect(p.locator('.nl-demo')).toHaveCount(0)
+    await verifyHitTargets(p)
     await p.locator('.nl-cell.chosen').first().click()
     await p.locator('dialog [name=note]').fill('旋转后保留未提交草稿')
     await check('dark-editor')

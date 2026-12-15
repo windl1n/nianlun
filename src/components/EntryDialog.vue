@@ -22,6 +22,12 @@ const day = computed(() => explicit.value || today.value)
 const min = ref(old?.min ?? db.defaultMinutes(a))
 const eff = ref(old?.eff ?? 1)
 const round = old?.round ?? currentRound(a)
+const canFinish = a.status !== 'done' && round === currentRound(a)
+const finish = ref(false)
+function toggleFinish() {
+  finish.value = !finish.value
+  failure.value = null
+}
 const pos = ref<number | ''>(old ? (old.pos ?? '') : db.progress(a, round, day.value))
 const step = a.step || db.prefs.step
 const durations = Array.from({ length: Math.floor(1440 / step) }, (_, i) => (i + 1) * step)
@@ -64,8 +70,11 @@ function submit(copy = false) {
     note: note.value.trim(),
     ord: !copy && old ? old.ord : nextOrder(db.lastOrder),
   }
-  void save([put(row)], {
-    message: (old && !copy ? '已修改 ' : '已记录 ') + a.name + ' · ' + fmt(row.min),
+  const edits = [put(row)]
+  if (canFinish && finish.value) edits.push(put({ ...a, status: 'done' }))
+  void save(edits, {
+    message:
+      (finish.value ? '已完成 ' : old && !copy ? '已修改 ' : '已记录 ') + a.name + ' · ' + fmt(row.min),
     undo: true,
     guards: [keyOf(a)],
     saveCopy: old && !copy ? () => submit(true) : undefined,
@@ -110,15 +119,28 @@ function submit(copy = false) {
       <Dial v-if="a.eff" small label="有效度" :values="weights" v-model="eff" />
     </div>
     <Position v-if="a.unit" :a="a" v-model="pos" @touch="touched = true" />
-    <label class="nl-note-field"
-      ><Icon name="pen-line" /><input
+    <div class="nl-note-field">
+      <Icon name="pen-line" /><input
         type="text"
         name="note"
         aria-label="备注"
         maxlength="200"
         placeholder="添加备注（可选）"
         v-model="note"
-    /></label>
+      />
+      <button
+        v-if="canFinish"
+        type="button"
+        class="nl-entry-finish"
+        data-act="entry:done"
+        :aria-pressed="finish"
+        aria-label="标记完成，保存记录时完成活动"
+        :disabled="busy || !!failure?.conflict"
+        @click="toggleFinish"
+      >
+        <Icon :name="finish ? 'circle-check' : 'circle'" />标记完成
+      </button>
+    </div>
     <div class="nl-submit-row">
       <button
         v-if="old"
@@ -136,7 +158,9 @@ function submit(copy = false) {
         id="nl-save-entry"
         :disabled="busy || !!failure?.conflict"
       >
-        {{ busy ? '保存中…' : old ? '保存修改' : '记录 ' + min + ' 分钟' }}
+        {{
+          busy ? '保存中…' : (old ? '保存修改' : '记录 ' + min + ' 分钟') + (finish ? '并完成活动' : '')
+        }}
       </button>
     </div>
   </Sheet>

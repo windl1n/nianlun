@@ -12,7 +12,7 @@ const hint = computed(() => {
     a.value.unit && props.row.pos != null ? '第 ' + props.row.pos + ' ' + a.value.unit : ''
   const category = journal.value.category(a.value.cat).name
   if (props.result) return [category, position, props.row.note].filter(Boolean).join(' · ')
-  return props.row.note || position || category
+  return [position, props.row.note].filter(Boolean).join(' · ') || category
 })
 </script>
 <template>

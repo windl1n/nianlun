@@ -1,6 +1,120 @@
 #treediary .nl-drive {
   overflow-wrap: anywhere;
 }
+#treediary .nl-top-actions {
+  position: relative;
+  flex: none;
+}
+#treediary .nl-status summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  color: var(--forest);
+  font-size: 13px;
+  padding: 0 11px;
+  border-radius: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+#treediary .nl-status summary::-webkit-details-marker {
+  display: none;
+}
+#treediary .nl-status[open] summary,
+#treediary .nl-status summary:hover {
+  background: var(--highlight);
+}
+#treediary .nl-status summary.warn {
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #treediary .nl-status summary.working svg {
+    animation: nl-turn 1s linear infinite;
+  }
+}
+@keyframes nl-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#treediary .nl-status-pop {
+  position: absolute;
+  z-index: 25;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(310px, 100cqw - 38px);
+  max-height: calc(100dvh - 95px - env(safe-area-inset-top));
+  overflow: auto;
+  padding: 16px 18px 10px;
+  font-size: 14px;
+  background: var(--paper);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 38px #101e391f;
+}
+#treediary .nl-status-pop .nl-block-title {
+  gap: 8px;
+}
+#treediary .nl-status-pop [role='status'] {
+  color: var(--forest);
+}
+#treediary .nl-status-pop p,
+#treediary .nl-status-version {
+  font-size: 13px;
+  color: var(--sub);
+}
+#treediary .nl-status-pop p {
+  margin: 4px 0 10px;
+  line-height: 1.6;
+}
+#treediary .nl-status-pop button {
+  min-height: 38px;
+  font-size: 13px;
+}
+#treediary .nl-status-version {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+@container (min-width: 641px) {
+  #treediary .nl-status {
+    margin-right: 12px;
+  }
+}
+@container (max-width: 1160px) {
+  #treediary .nl-sim span {
+    display: none;
+  }
+}
+@container (min-width: 641px) and (max-width: 750px) {
+  #treediary .nl-status summary span {
+    display: none;
+  }
+}
+@container (max-width: 640px) {
+  #treediary .nl-note:not(.up) {
+    position: absolute;
+  }
+  #treediary .nl-logo strong {
+    white-space: nowrap;
+  }
+  #treediary .nl-bar:has(.nl-note.up) .nl-status summary span {
+    display: none;
+  }
+}
+@container (max-width: 319px) {
+  #treediary .nl-status summary span {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  @container (max-width: 415px) {
+    #treediary [data-page='home'] .nl-status summary span {
+      display: none;
+    }
+  }
+}
 #treediary .nl-cog {
   position: relative;
 }

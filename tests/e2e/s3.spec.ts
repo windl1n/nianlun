@@ -325,6 +325,44 @@ test('S3 只在确认后加密保存，自动连接使用加密位置，断开�
   expect(errors).toEqual([])
 })
 
+test('右上角显示待同步、同步中和已保持最新，查看状态不触发手动同步', async ({ page: p }) => {
+  const { requests } = await begin(p)
+  await act(p, 'sync:manual').click()
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  const badge = act(p, 'status')
+  await expect(badge).toHaveText('待确认')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  await expect(badge).toHaveText('已保持最新')
+  const before = requests.length
+  await act(p, 'theme:clay').click()
+  await expect(badge).toHaveText('待同步')
+  await nav(p, 'home')
+  await badge.click()
+  const pop = p.locator('.nl-status-pop')
+  await expect(pop).toContainText('仅手动同步')
+  await expect(pop).toContainText('上次同步')
+  expect(requests).toHaveLength(before)
+  await badge.evaluate((el) => {
+    const observer = new MutationObserver(() => {
+      if (el.textContent?.includes('同步中')) {
+        el.setAttribute('data-observed', 'running')
+        observer.disconnect()
+      }
+    })
+    observer.observe(el, { childList: true, characterData: true, subtree: true })
+  })
+  await act(p, 'status:sync').click()
+  await expect(badge).toHaveAttribute('data-observed', 'running')
+  await expect(badge).toHaveText('已保持最新')
+  expect(requests.length).toBeGreaterThan(before)
+  await act(p, 'status:settings').click()
+  await expect(p).toHaveURL(/#\/settings\/sync$/)
+  await expect(panel(p)).toBeFocused()
+  await expect(pop).toBeHidden()
+})
+
 test('S3 手动模式重开、联网和前台均不请求，点一次同步，跨标签切换并删除凭据', async ({ page: p }) => {
   const { requests, errors } = await begin(p)
   await expect(act(p, 'sync:auto')).toHaveAttribute('aria-pressed', 'true')
@@ -346,8 +384,12 @@ test('S3 手动模式重开、联网和前台均不请求，点一次同步，�
   })
   await p.clock.fastForward(120000)
   expect(requests).toHaveLength(before)
-  await act(p, 'drive:sync').click()
+  await act(p, 'status').click()
+  await expect(act(p, 'status')).toHaveText('已关联')
+  await act(p, 'status:sync').click()
   await stage(p, 'done')
+  await p.keyboard.press('Escape')
+  await expect(act(p, 'status')).toHaveText('已保持最新')
   expect(requests[before]).toBe('GET list')
   const after = requests.length
   await p.clock.fastForward(120000)
@@ -384,6 +426,7 @@ test('S3 自动模式离线启动时保留连接，联网自动补同步', async
   await p.reload()
   await stage(p, 'error')
   await expect(panel(p)).toContainText('当前离线')
+  await expect(act(p, 'status')).toHaveText('离线中')
   expect(requests).toHaveLength(before)
   await p.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { value: true })
@@ -410,6 +453,49 @@ test('本次使用只保留 S3 地址，刷新后不会自动发送请求', asyn
   expect(requests).toHaveLength(previous)
 })
 
+// Change the stored head without notifying the running tab.
+async function changeSavedS3(p: Page, action: 'delete' | 'corrupt') {
+  await p.evaluate(async (action) => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open('nianlun-journal')
+      req.onsuccess = () => resolve(req.result)
+    })
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('meta', 'readwrite')
+      const store = tx.objectStore('meta')
+      const head = store.get('head')
+      head.onsuccess = () => {
+        if (action === 'delete') {
+          delete head.result.savedS3
+          head.result.autoS3 = false
+          head.result.linked = false
+          head.result.revision++
+        } else head.result.savedS3.ciphertext = 'AAAA'
+        store.put(head.result, 'head')
+      }
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+  }, action)
+}
+
+test('漏收其他标签页的删除通知时，打开状态会核对本机凭据，不访问 S3', async ({ page: p }) => {
+  const { requests } = await begin(p)
+  await act(p, 'sync:manual').click()
+  await act(p, 's3:connect').click()
+  await stage(p, 'confirm')
+  await act(p, 'drive:confirm').click()
+  await stage(p, 'done')
+  const previous = requests.length
+  await changeSavedS3(p, 'delete')
+  await expect(act(p, 'status')).toHaveText('已保持最新')
+  await act(p, 'status').click()
+  await expect(act(p, 'status')).toHaveText('仅本机')
+  await expect(act(p, 'status:sync')).toHaveCount(0)
+  await expect(act(p, 's3:connect')).toBeVisible()
+  expect(requests).toHaveLength(previous)
+})
+
 test('S3 加密失败不会退回明文，密文损坏时拒绝自动连接且本机可用', async ({ page: p }) => {
   const { requests } = await begin(p)
   await act(p, 's3:connect').click()
@@ -428,23 +514,7 @@ test('S3 加密失败不会退回明文，密文损坏时拒绝自动连接且�
   await p.evaluate(() => Reflect.deleteProperty(crypto.subtle, 'encrypt'))
   await act(p, 'drive:confirm').click()
   await stage(p, 'done')
-  await p.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve) => {
-      const req = indexedDB.open('nianlun-journal')
-      req.onsuccess = () => resolve(req.result)
-    })
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction('meta', 'readwrite')
-      const store = tx.objectStore('meta')
-      const head = store.get('head')
-      head.onsuccess = () => {
-        head.result.savedS3.ciphertext = 'AAAA'
-        store.put(head.result, 'head')
-      }
-      tx.oncomplete = () => resolve()
-    })
-    db.close()
-  })
+  await changeSavedS3(p, 'corrupt')
   const previous = requests.length
   await p.reload()
   await stage(p, 'error')

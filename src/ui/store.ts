@@ -57,6 +57,8 @@ export const fatal = ref('')
 export const ready = ref(false)
 export const snapshot = shallowRef<Snapshot>()
 export const journal = computed(() => new Journal(snapshot.value?.rows ?? new Map()))
+export const theme = computed(() => journal.value.prefs.theme ?? 'mist')
+export const activityTab = computed(() => journal.value.prefs.activityTab ?? 'active')
 export const selectedScope = computed(() =>
   view.query === 'temp' ? view.custom : journal.value.combos.find((c) => c.id === view.query),
 )
@@ -168,7 +170,7 @@ function resetView() {
     query: 'all',
     custom: undefined,
     search: '',
-    tab: 'active',
+    tab: activityTab.value,
   })
   usePreferences()
 }
@@ -219,7 +221,7 @@ export function navigate(page: Page, writeHash = true, mode?: Stats['mode']) {
     view.focus = ''
   }
   if (page === 'activities') {
-    view.tab = 'active'
+    view.tab = activityTab.value
     view.search = ''
   }
   if (page === 'ring') usePreferences(mode)

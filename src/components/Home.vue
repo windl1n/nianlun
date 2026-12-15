@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import {
   journal,
+  theme,
   view,
   open,
   today,
@@ -129,6 +130,13 @@ watch(query, () => {
   limit.value = 10
 })
 watch([days, limit, sentinel], () => nextTick(track))
+watch(
+  theme,
+  () => {
+    if (canvas.value) paintForest(canvas.value, document.getElementById('treediary')!.clientWidth < 825)
+  },
+  { flush: 'post' },
+)
 onMounted(() => {
   document.addEventListener('keydown', shortcut)
   let small: boolean | undefined

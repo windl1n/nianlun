@@ -4,7 +4,19 @@ import { currentRound, uid, keyOf, type Activity } from '../domain/model'
 import { fmt, rich, statusText } from '../domain/journal'
 import { nextOrder } from '../domain/calendar'
 import { put } from '../storage/repository'
-import { journal, view, today, ask, open, close, save, navigate, busy, checkDay } from '../ui/store'
+import {
+  journal,
+  view,
+  today,
+  ask,
+  open,
+  close,
+  save,
+  navigate,
+  busy,
+  checkDay,
+  activityTab,
+} from '../ui/store'
 import { Icon } from '../ui/icons'
 import Sheet from './Sheet.vue'
 import Chip from './Chip.vue'
@@ -62,7 +74,7 @@ function repeat() {
     () => {
       void save([put({ ...a, status: 'active', rounds: [...a.rounds, uid()] })], {
         done: () => {
-          view.tab = 'active'
+          view.tab = activityTab.value
           detail()
         },
       })

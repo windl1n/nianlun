@@ -1,0 +1,154 @@
+/* The landscape and the picker share the same sky and foreground colours. */
+#treediary[data-theme='mist'],
+#treediary .nl-themes [data-theme='mist'] {
+  --sky: #324a7e;
+  --horizon: #7385b0;
+  --mist: #95b9f4;
+  --sunlight: #d9eaff;
+  --trees: #142445;
+  --ridges: #b7b9c6 #99a7c3 #7a8db4 #586e9a #405987 #2b4373 #1e325b;
+}
+#treediary[data-theme='clay'],
+#treediary .nl-themes [data-theme='clay'] {
+  --sky: #763e42;
+  --horizon: #c07c66;
+  --mist: #f9ae86;
+  --sunlight: #ffe5c7;
+  --trees: #342131;
+  --ridges: #f2bd90 #db9774 #c57a61 #a55950 #864448 #613242 #472537;
+}
+#treediary[data-theme='forest'],
+#treediary .nl-themes [data-theme='forest'] {
+  --sky: #174c41;
+  --horizon: #467661;
+  --mist: #78bb91;
+  --sunlight: #cdeac1;
+  --trees: #092f2d;
+  --ridges: #9aaf90 #7a9a81 #5b8776 #396c5f #24574f #12473f #0c3935;
+}
+#treediary[data-theme='mist'] {
+  --bg: light-dark(#f4f6fb, #121722);
+  --paper: light-dark(#fff, #1c2332);
+  --ink: light-dark(#1d293f, #edf2ff);
+  --sub: light-dark(#5f6c83, #b1bed4);
+  --quiet: light-dark(#707c90, #a0aec4);
+  --line: light-dark(#e5eaf3, #303c51);
+  --tint-bg: light-dark(#f4f6fc, #252f43);
+  --forest: light-dark(#3959aa, #a9c4ff);
+  --highlight: light-dark(#eaf0ff, #273c61);
+  --heavy: light-dark(#253f80, #c4d6ff);
+  --solid: light-dark(#3d5fb4, #adc6ff);
+  --stext: light-dark(#fff, #192c52);
+  --level0: light-dark(#edf0f7, #313b50);
+  --level1: light-dark(#d6e4ff, #374d77);
+  --level2: light-dark(#a9c7ff, #506da0);
+  --level3: light-dark(#7ca2ec, #779bdf);
+  --level4: light-dark(#5279ce, #9bbaef);
+  --level5: light-dark(#2b4897, #d4e5ff);
+  --echo: light-dark(#ae89af, #dab0dd);
+  --echo-edge: light-dark(#895480, #efc2e1);
+}
+#treediary[data-theme='clay'] {
+  --bg: light-dark(#faf6f1, #201a1c);
+  --paper: light-dark(#fffefa, #2d2426);
+  --ink: light-dark(#402d2c, #f9eee7);
+  --sub: light-dark(#7b625e, #cfb8b1);
+  --quiet: light-dark(#8b716a, #c2a8a3);
+  --line: light-dark(#efe5de, #48373a);
+  --tint-bg: light-dark(#f9f2ec, #3a2e30);
+  --forest: light-dark(#9c4530, #ffb497);
+  --highlight: light-dark(#fbeae0, #55332b);
+  --heavy: light-dark(#773322, #ffd1b9);
+  --solid: light-dark(#aa4e35, #ffb294);
+  --stext: light-dark(#fff, #451c15);
+  --danger: light-dark(#b82541, #ff96ab);
+  --level0: light-dark(#f4ede8, #433538);
+  --level1: light-dark(#f6d9c3, #674137);
+  --level2: light-dark(#f3b58e, #955644);
+  --level3: light-dark(#e38a61, #c6775c);
+  --level4: light-dark(#bb5c3e, #f7976c);
+  --level5: light-dark(#82362c, #ffdcb2);
+}
+#treediary:is([data-theme='mist'], [data-theme='clay']) {
+  --terrain: var(--tint-bg);
+  --grid-line: color-mix(in srgb, var(--level3) 25%, var(--line));
+  --wood-in: var(--level2);
+  --wood-mid: var(--level4);
+  --wood-out: var(--level5);
+  --wood-line: var(--paper);
+  --wood-shadow: var(--heavy);
+  --wood-edge: var(--forest);
+  --leaf-low: var(--level2);
+  --leaf-mid: var(--level4);
+  --leaf-high: var(--level5);
+  --wave-edge: var(--forest);
+  --shadow: 0 2px 6px #18264705, 0 1px 2px #18264705;
+}
+#treediary .nl-theme-picker h2 {
+  margin: 0;
+}
+#treediary .nl-themes {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+#treediary .nl-themes button {
+  position: relative;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  padding: 15px 8px 10px;
+  font-size: 14px;
+  flex-direction: column;
+}
+#treediary .nl-themes button:hover {
+  background: var(--tint-bg);
+}
+#treediary .nl-themes [aria-pressed='true'] {
+  border-color: var(--forest);
+  color: var(--heavy);
+  font-weight: 600;
+  background: var(--highlight);
+}
+#treediary .nl-themes button svg:not(#nl-stats-graph) {
+  position: absolute;
+  right: 7px;
+  bottom: 12px;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+#treediary .nl-palette {
+  display: flex;
+  padding-left: 5px;
+}
+#treediary .nl-palette i {
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--sky);
+  border: 1.5px solid var(--paper);
+  width: 22px;
+  height: 22px;
+}
+#treediary .nl-palette i + i {
+  background: var(--mist);
+}
+#treediary .nl-palette i:last-child {
+  background: var(--sunlight);
+}
+#treediary .nl-setting .nl-default-tab {
+  flex: none;
+  min-width: 0;
+}
+@container (max-width: 540px) {
+  #treediary .nl-default-tab button {
+    padding-inline: 10px;
+  }
+  #treediary .nl-themes {
+    gap: 7px;
+  }
+  #treediary .nl-themes button svg:not(#nl-stats-graph) {
+    right: 4px;
+    width: 13px;
+  }
+}

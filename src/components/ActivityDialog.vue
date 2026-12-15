@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { steps, uid, keyOf, type Activity, type Category } from '../domain/model'
 import { put } from '../storage/repository'
-import { journal, busy, close, save, view, open } from '../ui/store'
+import { journal, busy, close, save, view, open, activityTab } from '../ui/store'
 import { Icon } from '../ui/icons'
 import Sheet from './Sheet.vue'
 import Chip from './Chip.vue'
@@ -78,7 +78,7 @@ function submit() {
         open({ type: 'detail', a: id })
         return
       }
-      view.tab = 'active'
+      view.tab = activityTab.value
       view.search = ''
       if (props.then) open({ type: 'entry', a: id, date: props.date })
       else close()

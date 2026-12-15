@@ -44,7 +44,7 @@ export function contours(bins, top, low, extent, mini = false) {
     points = n * 16,
     live = bins.map((b) => b.value / top)
   const cols = mini
-    ? ['#78bb91', '#cdeac1', '#ffd88e']
+    ? ['var(--mist)', 'var(--sunlight)', '#ffd88e']
     : ['var(--leaf-low)', 'var(--leaf-mid)', 'var(--leaf-high)']
   const path = (series) =>
     Array.from({ length: points }, (_, i) => {

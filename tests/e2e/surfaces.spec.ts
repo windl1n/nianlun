@@ -11,8 +11,8 @@ import {
   record,
   demo,
 } from './fixtures'
-import { entry, fixture } from '../fixtures'
-import { exportFile } from '../../src/domain/backup'
+import { activities, entry, fixture } from '../fixtures'
+import { exportFile, initialRows } from '../../src/domain/backup'
 import { plus } from '../../src/domain/calendar'
 import type { Locator, Page } from '@playwright/test'
 
@@ -49,6 +49,80 @@ const shot = async (p: Page, name: string) => {
   if (process.env.NIANLUN_REVIEW)
     await p.screenshot({ path: 'artifacts/review/' + name + '.png', animations: 'disabled' })
 }
+test('窄屏进度放在活动名下，跟随日期与修正，不改变周表行高', async ({ page: p }) => {
+  await boot(p)
+  const rows = fixture([
+    entry('before', { a: 't', date: '2026-12-09', pos: 4 }),
+    entry('now', { a: 't', pos: 8, note: '片尾曲' }),
+    { kind: 'correction', id: 'fix', a: 't', date: '2026-12-10', round: 'first', ord: 2, pos: 6 },
+  ])
+  await restoreJSON(p, exportFile(rows))
+  await nav(p, 'home')
+  const tracked = act(p, 'detail:t')
+  const label = tracked.locator('small')
+  await expect(label).toBeHidden()
+  await expect(p.locator('.nl-progress-row')).toContainText('8 / 12 集')
+  for (const width of [824, 390, 360, 320]) {
+    await p.setViewportSize({ width, height: 740 })
+    await expect(label).toBeVisible()
+    await expect(label).toHaveText('8/12 集')
+    await expect(act(p, 'detail:p').locator('small,.nl-meter')).toHaveCount(0)
+    const heights = await p
+      .locator('.nl-activity-name')
+      .evaluateAll((nodes) => nodes.map((n) => n.parentElement!.clientHeight))
+    expect(new Set(heights).size).toBe(1)
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await overflow(p)
+  }
+  await expect(act(p, 'edit:now')).toContainText('第 8 集 · 片尾曲')
+  await act(p, 'focus:2026-12-10').click()
+  await expect(label).toHaveText('6/12 集')
+  await expect(tracked.locator('.nl-meter span')).toHaveAttribute('style', /width: 50%/)
+  await act(p, 'focus:2026-12-09').click()
+  await expect(label).toHaveText('4/12 集')
+  await act(p, 'grouping').click()
+  await expect(act(p, 'group:anime').locator('.nl-meter')).toHaveCount(0)
+  await expect(label).toHaveText('4/12 集')
+  await act(p, 'week:0').click()
+  await expect(label).toHaveText('8/12 集')
+})
+
+test('分类下的长标题不挤掉进度单位，无总量时只显示位置', async ({ page: p }) => {
+  await boot(p)
+  const rows = initialRows(
+    [
+      ...activities.map((a) => {
+        if (a.kind !== 'activity') return a
+        return a.id === 'p'
+          ? { ...a, name: '每周练习与视奏曲目整理', unit: '首' }
+          : { ...a, name: '阅读一本很厚的书和它的笔记', total: 360, unit: '页' }
+      }),
+      entry('music', { pos: 131 }),
+      entry('book', { a: 't', pos: 126 }),
+    ],
+    'device',
+  )
+  await restoreJSON(p, exportFile(rows))
+  await nav(p, 'home')
+  await act(p, 'grouping').click()
+  const music = act(p, 'detail:p')
+  const book = act(p, 'detail:t')
+  for (const width of [320, 370, 390, 641]) {
+    await p.setViewportSize({ width, height: 740 })
+    await expect(music.locator('small')).toHaveText('131 首')
+    await expect(music.locator('.nl-meter')).toHaveCount(0)
+    await expect(book.locator('small')).toHaveText('126/360 页')
+    await expect(book.locator('.nl-meter')).toBeVisible()
+    await expect(book).toHaveAttribute('aria-description', '进度 126 / 360 页')
+    const labels = p.locator('.sub .nl-week-activity small')
+    await expect(labels).toHaveCount(2)
+    expect(await labels.evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth))).toBe(
+      true,
+    )
+    await overflow(p)
+  }
+})
+
 test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({ page: p }) => {
   await p.setViewportSize({ width: 568, height: 320 })
   await boot(p)
