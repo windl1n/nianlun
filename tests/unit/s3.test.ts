@@ -3,7 +3,7 @@ import { uid } from '../../src/domain/model'
 import { decode, payload, replicaName } from '../../src/sync/replica'
 import { defaultTarget, normalizeTarget, openS3 } from '../../src/sync/s3'
 import { encode, signS3 } from '../../src/sync/sigv4'
-import { fixture, entry } from '../fixtures'
+import { fixture, entry } from '../support/journal'
 
 const keys = {
   accessKeyId: 'test-key',
@@ -139,7 +139,7 @@ describe('S3 存储位置、凭据和快照边界', () => {
     for (const changed of [
       text.replace('练琴', '游泳'),
       JSON.stringify(without),
-      await (await payload('drive', data, cloud.owner, actor)).text(),
+      await (await payload('webdav', data, cloud.owner, actor)).text(),
       await (await payload('s3', data, cloud.owner, uid())).text(),
       await (await payload('s3', data, 'f'.repeat(64), actor)).text(),
     ])

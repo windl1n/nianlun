@@ -11,7 +11,7 @@ import {
   record,
   demo,
 } from './fixtures'
-import { activities, entry, fixture } from '../fixtures'
+import { activities, entry, fixture } from '../support/journal'
 import { exportFile, initialRows } from '../../src/domain/backup'
 import { plus } from '../../src/domain/calendar'
 import type { Locator, Page } from '@playwright/test'

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {"checkJs": true, "noImplicitAny": false},
-  "include": ["src/charts", "src/domain/demo.js"]
+  "include": ["src/charts"]
 }

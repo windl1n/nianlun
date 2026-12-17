@@ -1,6 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import { androidApplicationId } from './package.json'
 const config: CapacitorConfig = {
-  appId: 'app.nianlun.trial',
+  appId: androidApplicationId,
   appName: '年轮',
   webDir: 'dist-android',
   loggingBehavior: 'none',

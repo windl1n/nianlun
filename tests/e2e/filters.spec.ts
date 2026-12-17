@@ -1,6 +1,6 @@
 import { test, expect, act, boot, nav, dialog, submit, demo, file, restoreJSON } from './fixtures'
 import { decodeFile, exportFile } from '../../src/domain/backup'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 import type { Page } from '@playwright/test'
 
 const choice = (p: Page, name: string) =>

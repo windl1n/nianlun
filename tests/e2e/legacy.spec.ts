@@ -6,7 +6,7 @@ import { Journal } from '../../src/domain/journal'
 
 test('直接下载原型导出文件，再在独立正式库恢复', async ({ page: p }) => {
   await p.clock.install({ time: new Date('2026-12-13T15:00:00+08:00') })
-  await p.goto(pathToFileURL(resolve('reference/index.html')).href)
+  await p.goto(pathToFileURL(resolve('archive/prototype/index.html')).href)
   await expect(sum(p)).toHaveText('710')
   const original = await file(p)
   expect(JSON.parse(original).format).toBe(1)

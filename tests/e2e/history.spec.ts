@@ -1,5 +1,5 @@
 import { test, expect, act, boot, dialog, nav, record, restoreJSON, sum, submit } from './fixtures'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 import { exportFile } from '../../src/domain/backup'
 
 const sample = exportFile(

@@ -12,7 +12,7 @@ android {
     namespace = "app.nianlun.trial"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId = "app.nianlun.trial"
+        applicationId = appVersion.androidApplicationId
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode = appVersion.androidVersionCode
@@ -24,12 +24,10 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
-        debug {
-            if (providers.gradleProperty('nianlunUiTest').isPresent()) {
-                applicationIdSuffix = ".uitest"
-            }
-        }
         release {
             minifyEnabled = true
             shrinkResources = true
@@ -48,13 +46,21 @@ android {
     }
 }
 
+// Preserve the installed trial and its separate UI-test database.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        def uiTest = providers.gradleProperty('nianlunUiTest').isPresent()
+        variant.applicationId.set(uiTest ? "app.nianlun.trial.uitest" : "app.nianlun.trial")
+    }
+}
+
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation "com.google.android.gms:play-services-auth:22.0.0"
+    implementation "com.squareup.okhttp3:okhttp:5.5.1"
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.robolectric:robolectric:4.18.1"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

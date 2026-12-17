@@ -60,9 +60,9 @@ export async function webView(callback) {
     for (const d of devices) await d.close()
   }
 }
-export function cold() {
-  shell('am', 'force-stop', appId)
-  const result = shell('am', 'start', '-W', '-n', appId + '/app.nianlun.trial.MainActivity')
+export function cold(id = appId) {
+  shell('am', 'force-stop', id)
+  const result = shell('am', 'start', '-W', '-n', id + '/app.nianlun.trial.MainActivity')
   assert.match(result, /Status: ok/)
   assert.match(result, /LaunchState: COLD/)
 }
@@ -120,4 +120,24 @@ export async function waitNode(filter) {
   }
   shot('system-dialog')
   throw new Error('Did not find expected Android control ' + filter)
+}
+
+export async function pickJSON(p, path, action) {
+  const filename = 'QA-' + Date.now() + '.json'
+  const target = '/sdcard/Download/' + filename
+  adb('push', path, target)
+  shell(
+    'am',
+    'broadcast',
+    '-a',
+    'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+    '-d',
+    'file://' + target,
+  )
+  await delay(1400)
+  await act(p, 'page:settings').click()
+  await act(p, action).click()
+  const node = await waitNode(new RegExp('text="' + filename.replace('.json', '(\\.json)?') + '"'))
+  shot(action === 'upload' ? 'pick-document' : 'pick-credentials')
+  tapNode(node)
 }

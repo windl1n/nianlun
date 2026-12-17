@@ -1,5 +1,5 @@
 import { test, expect, boot, choose, dialog, submit, nav, act, sum, record, file } from './fixtures'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 import { exportFile, openDocument, protectFile } from '../../src/domain/backup'
 import { plus } from '../../src/domain/calendar'
 import { Journal } from '../../src/domain/journal'

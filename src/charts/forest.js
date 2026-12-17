@@ -1,9 +1,5 @@
-export function random(seed) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
+import { random } from '../domain/random'
+
 export function paintForest(c, small) {
   const w = small ? 1050 : 820,
     h = small ? 204 : 930,

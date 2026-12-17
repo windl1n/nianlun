@@ -15,8 +15,13 @@
 *.vue text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+LICENSE text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
 *.png binary
 *.webp binary
 *.jar binary
+
+# Keep the historical prototype out of the application language breakdown.
+archive/prototype/** linguist-documentation
+archive/prototype/index.html linguist-generated

@@ -85,7 +85,7 @@ for (const method of Object.keys(results)) {
         await expect(page.locator('.nl-table-row.foot .nl-sum')).toHaveText('40')
         await expect(page.locator('.nl-stream')).toContainText('音阶 2')
         await act(page, 'page:settings').click()
-        await expect(page.locator('.nl-drive')).toContainText('未开启')
+        await expect(page.locator('.nl-sync')).toContainText('未开启')
       })
     }
     const elapsed = Math.round(performance.now() - start)

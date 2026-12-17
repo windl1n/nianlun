@@ -22,7 +22,7 @@ const result = spawnSync(
   [
     'node_modules/@playwright/test/cli.js',
     'test',
-    '--config=playwright.avd.config.ts',
+    '--config=tests/android/playwright.config.ts',
     ...process.argv.slice(2),
   ],
   { stdio: 'inherit', windowsHide: true },

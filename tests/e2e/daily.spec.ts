@@ -16,7 +16,7 @@ import {
 } from './fixtures'
 import { Journal } from '../../src/domain/journal'
 import { decodeFile, exportFile } from '../../src/domain/backup'
-import { legacy, fixture, entry, activities } from '../fixtures'
+import { legacy, fixture, entry, activities } from '../support/journal'
 import type { Page } from '@playwright/test'
 
 async function addFromMatrix(p: Page, day: number, min: number, note = '') {

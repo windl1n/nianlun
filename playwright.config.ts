@@ -1,9 +1,8 @@
 import { defineConfig } from '@playwright/test'
-import { existsSync } from 'node:fs'
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-const executablePath = process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined)
+import { resolve } from 'node:path'
+import { executablePath } from './tests/support/chromium.mjs'
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: resolve('tests/e2e'),
   timeout: 40000,
   expect: { timeout: 5000 },
   fullyParallel: true,
@@ -20,5 +19,5 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     actionTimeout: 6000,
   },
-  globalSetup: './tests/e2e/setup.ts',
+  globalSetup: resolve('tests/e2e/setup.ts'),
 })

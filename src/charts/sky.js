@@ -15,7 +15,7 @@ import { polar, arcD } from './geometry'
 import { ico } from '../ui/icons'
 import { esc, aBtn, arrow, switcher, statTabs } from './markup'
 
-import { random } from './forest'
+import { random } from '../domain/random'
 export function skyRenderer({
   view,
   today,

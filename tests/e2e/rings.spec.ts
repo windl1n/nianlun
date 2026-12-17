@@ -1,5 +1,5 @@
 import { test, expect, act, nav, boot, restoreJSON } from './fixtures'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 import { exportFile } from '../../src/domain/backup'
 import type { Page } from '@playwright/test'
 

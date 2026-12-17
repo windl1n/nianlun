@@ -1,4 +1,4 @@
-import { listenLocal, staticSite } from './serve.mjs'
+import { listenLocal, staticSite } from '../support/serve.mjs'
 export default async function start() {
   const server = staticSite()
   const urlBase = await listenLocal(server)

@@ -32,7 +32,6 @@ jobs:
       - name: Build the selected repository path
         env:
           NIANLUN_BASE: ${{ vars.NIANLUN_BASE || format('/{0}/', github.event.repository.name) }}
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.NIANLUN_GOOGLE_WEB_CLIENT_ID }}
         run: npm run build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

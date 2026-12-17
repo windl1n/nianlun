@@ -29,6 +29,7 @@ type Modal =
   | { type: 'category'; cat?: Category }
   | { type: 'detail' | 'history' | 'fix'; a: string; old?: Entry }
   | { type: 'import'; preview: Preview }
+  | { type: 'credentials'; file?: File }
   | { type: 'filter'; mode: 'create' | 'apply' | 'edit'; id?: string }
   | { type: 'combo'; id: string }
 export const modal = shallowRef<Modal | null>(null)

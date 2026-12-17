@@ -1,5 +1,5 @@
 import { test, expect, nav, createPiano, record, sum, dialog, act } from './fixtures'
-import { listenLocal, staticSite } from './serve.mjs'
+import { listenLocal, staticSite } from '../support/serve.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { cp, readFile, writeFile } from 'node:fs/promises'
@@ -50,19 +50,15 @@ for (const base of ['/nianlun/', '/journal-test.v1/', '/']) {
         const requests: string[] = []
         context.on('request', (r) => {
           const address = new URL(r.url())
-          // Monitor the app's own paths and optional Google integration only.
-          // Browser extensions may issue unrelated requests on the test host.
-          if (
-            address.origin === new URL(url).origin ||
-            /(^|\.)(google|googleapis)\.com$/.test(address.hostname)
-          ) {
+          // Ignore requests made by unrelated browser extensions on the test host.
+          if (/^https?:$/.test(address.protocol) && !address.hostname.endsWith('.kaspersky-labs.com')) {
             requests.push(address.origin + address.pathname)
           }
         })
         const first = await p.goto(url)
         expect(first?.status()).toBe(200)
         expect(first?.headers()['cache-control']).toBe('no-cache')
-        expect(first?.headers()['cross-origin-opener-policy']).toBe('same-origin-allow-popups')
+        expect(first?.headers()['cross-origin-opener-policy']).toBe('same-origin')
         await expect(p.locator('.nl-week')).toBeVisible()
         await p.waitForFunction(() => !!navigator.serviceWorker.controller)
         if (browserName === 'chromium') {
@@ -107,6 +103,8 @@ for (const base of ['/nianlun/', '/journal-test.v1/', '/']) {
               'icon-192.png',
               'icon-512.png',
               'maskable-512.png',
+              'LICENSE.txt',
+              'THIRD_PARTY.txt',
             ].map((k) => url + k),
           ),
         )

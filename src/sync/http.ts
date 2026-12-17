@@ -35,7 +35,7 @@ async function readText(response: Response, limit: number) {
   }
 }
 
-// Only accept the configured service origin. Never forward bearer tokens or
+// Only accept the configured service origin. Never forward credentials or
 // signed requests through redirects. Keep the timeout active through the body.
 export async function request(
   send: Request,
@@ -66,7 +66,7 @@ export async function request(
     if (signal.aborted) throw new SyncError('cancelled')
     if (controller.signal.aborted) throw new SyncError('network')
     if (!response.ok) throw new SyncError(problem(response.status, text))
-    return { text, headers: response.headers }
+    return { text, status: response.status, headers: response.headers }
   } catch (e) {
     if (signal.aborted) throw new SyncError('cancelled')
     if (e instanceof SyncError) throw e

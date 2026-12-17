@@ -9,6 +9,30 @@ import {
 import { nativeJournal } from '../storage/android'
 import { demo, busy, failure, inform, native, open, repository, today } from './store'
 
+export async function saveJSON(prefix: string, text: string) {
+  const filename =
+    prefix +
+    '-' +
+    today.value +
+    '-' +
+    new Date().toTimeString().slice(0, 8).replaceAll(':', '') +
+    '.json'
+  if (native) {
+    const { saved } = await nativeJournal.saveDocument({ filename, text })
+    if (saved) inform('备份文件已保存')
+    return saved
+  } else {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+    inform('已请求下载，请在下载列表中确认文件')
+    return true
+  }
+}
+
 export async function download() {
   if (demo.value || busy.value) return
   busy.value = true
@@ -16,24 +40,7 @@ export async function download() {
   try {
     const state = await repository().driver.read()
     const text = await protectFile(exportFile(state.rows))
-    const filename =
-      '年轮备份-' +
-      today.value +
-      '-' +
-      new Date().toTimeString().slice(0, 8).replaceAll(':', '') +
-      '.json'
-    if (native) {
-      const { saved } = await nativeJournal.saveDocument({ filename, text })
-      if (saved) inform('备份文件已保存')
-    } else {
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 30000)
-      inform('已请求下载，请在下载列表中确认文件')
-    }
+    await saveJSON('年轮备份', text)
   } catch {
     failure.value = { message: '导出失败，请检查可用空间和文件访问权限。', retry: download }
   } finally {

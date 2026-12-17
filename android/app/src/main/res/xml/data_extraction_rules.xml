@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The user chooses a file or explicitly opts into Drive. Never clone a DB writer's identity. -->
+<!-- Backups are explicit. Never clone a database writer's identity or saved credentials. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

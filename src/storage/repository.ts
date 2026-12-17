@@ -13,8 +13,10 @@ import {
 
 /** Local metadata never leaves the device. The actor is new on restore, including
  * when two devices import the same file while both are offline. */
-export type Provider = 'drive' | 's3'
-export interface SealedS3 {
+export type Provider = 's3' | 'webdav'
+export interface SealedCredentials {
+  // A saved credential may precede the first confirmed journal binding.
+  owner?: string
   iv: string
   ciphertext: string
 }
@@ -23,13 +25,14 @@ export interface Head {
   epoch: string
   revision: number
   hasRecovery: boolean
-  // In older journals owner always means Google Drive. A journal can only
-  // have one active provider, but retains each binding across disconnection.
-  owner: string | null
+  // One active provider. Preserve each confirmed location and its encrypted
+  // credentials independently across disconnects and journal imports.
   s3Owner?: string
-  // Device-only ciphertext. Keep an explicit disconnect separate from deletion.
-  savedS3?: SealedS3
+  savedS3?: SealedCredentials
   autoS3?: boolean
+  webdavOwner?: string
+  savedWebDAV?: SealedCredentials
+  autoWebDAV?: boolean
   manualSync?: boolean
   provider?: Provider
   linked: boolean
@@ -42,7 +45,6 @@ export function newHead(): Head {
     epoch: uid(),
     revision: 0,
     hasRecovery: false,
-    owner: null,
     linked: false,
     lastSync: null,
   }
@@ -130,10 +132,12 @@ export class Repository {
       {
         ...newHead(),
         hasRecovery: true,
-        owner: base.head.owner,
         s3Owner: base.head.s3Owner,
         savedS3: base.head.savedS3,
         autoS3: false,
+        webdavOwner: base.head.webdavOwner,
+        savedWebDAV: base.head.savedWebDAV,
+        autoWebDAV: false,
         manualSync: base.head.manualSync,
         provider: base.head.provider,
         syncedRevision: 0,
@@ -150,10 +154,12 @@ export class Repository {
     metadata: Partial<
       Pick<
         Head,
-        | 'owner'
         | 's3Owner'
         | 'savedS3'
         | 'autoS3'
+        | 'webdavOwner'
+        | 'savedWebDAV'
+        | 'autoWebDAV'
         | 'manualSync'
         | 'provider'
         | 'linked'
@@ -162,7 +168,12 @@ export class Repository {
       >
     >,
   ) {
-    const next = await this.write(base, updates, metadata)
+    // Saving a local preference or a spare credential doesn't change the journal.
+    const { revision, syncedRevision } = base.head
+    const next = await this.write(base, updates, {
+      ...(!updates.length && revision === syncedRevision && { syncedRevision: revision + 1 }),
+      ...metadata,
+    })
     if (!next) throw new Conflict(await this.driver.read())
     return next
   }

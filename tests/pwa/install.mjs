@@ -1,0 +1,44 @@
+// A real, non-incognito **temporary** profile. No install click, shortcuts,
+// sign-in, OS registration or interaction with a user browser profile.
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { listenLocal, staticSite } from '../support/serve.mjs'
+import { executablePath } from '../support/chromium.mjs'
+
+// Keep Windows profile paths short without lengthening Chromium's Unix socket path.
+if (process.platform === 'win32') {
+  const temp = resolve('artifacts/pwa')
+  mkdirSync(temp, { recursive: true })
+  process.env.TMPDIR = process.env.TMP = process.env.TEMP = temp
+}
+const server = staticSite()
+const urlBase = await listenLocal(server)
+let browser
+try {
+  browser = await chromium.launchPersistentContext('', {
+    headless: true,
+    executablePath,
+    locale: 'zh-CN',
+  })
+  browser.setDefaultTimeout(15000)
+  const p = await browser.newPage()
+  await p.addInitScript(() =>
+    window.addEventListener('beforeinstallprompt', (e) => (window.installOffered = e.isTrusted)),
+  )
+  await p.goto(urlBase + '/nianlun/')
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const devtools = await browser.newCDPSession(p)
+  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors')
+  assert.deepEqual(installabilityErrors, [])
+  assert.equal((await devtools.send('Page.getAppId')).appId, new URL('/nianlun/', p.url()).href)
+  await p.locator('[data-act="page:settings"]:visible').click()
+  await p.waitForFunction(() => window.installOffered, undefined, { timeout: 12000 })
+  await p.getByRole('button', { name: '安装应用' }).waitFor()
+  console.log('Installability check passed. Trusted install prompt available. No OS install performed.')
+} finally {
+  await browser?.close()
+  server.closeAllConnections()
+  server.close()
+}

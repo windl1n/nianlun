@@ -11,7 +11,7 @@ import {
   openDocument,
   IntegrityError,
 } from '../../src/domain/backup'
-import { fixture, entry, legacy } from '../fixtures'
+import { fixture, entry, legacy } from '../support/journal'
 
 async function newJournal() {
   const name = uid()

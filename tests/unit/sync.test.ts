@@ -8,6 +8,7 @@ import { decodeFile, exportFile } from '../../src/domain/backup'
 import { delta, dominates, planMerge, resolveMerge } from '../../src/sync/merge'
 import {
   link,
+  saveInactive,
   unlink,
   synchronize,
   saveReview,
@@ -15,11 +16,11 @@ import {
   type Replica,
   SyncError,
 } from '../../src/sync/service'
-import { entry, fixture } from '../fixtures'
-import { describePlan } from '../../src/ui/conflicts'
+import { entry, fixture } from '../support/journal'
+import { describePlan } from '../../src/ui/sync/conflicts'
 
 class Storage implements Cloud {
-  constructor(readonly provider: Cloud['provider'] = 'drive') {}
+  constructor(readonly provider: Cloud['provider'] = 'webdav') {}
   owner = 'owner-A'
   files = new Map<string, Replica>()
   reads = 0
@@ -67,6 +68,17 @@ async function pair() {
   return { a, b, cloud }
 }
 describe('分设备双向同步', () => {
+  it('其他标签已替换凭据时，旧会话在读取云端前停止', async () => {
+    const cloud = new Storage()
+    const { repo, read } = await device(cloud, initial())
+    const old = { iv: 'old', ciphertext: 'old-data' }
+    await link(repo, await read(), cloud.owner, cloud.provider, old)
+    await link(repo, await read(), cloud.owner, cloud.provider, { iv: 'new', ciphertext: 'new-data' })
+    await expect(
+      synchronize(repo, cloud, new AbortController().signal, false, old),
+    ).rejects.toMatchObject({ code: 'unlinked' })
+    expect(cloud.reads).toBe(0)
+  })
   it('另一标签切到手动后，过期的自动任务在读取云端前停止，手动仍可同步', async () => {
     const cloud = new Storage()
     const { repo, read, ok } = await device(cloud, initial())
@@ -211,7 +223,7 @@ describe('分设备双向同步', () => {
     await b.ok()
     expect((await a.db()).entries[0].min).toBe(55)
   })
-  it('授权账号隔离，断开后不触网，文件替换不解除归属，令牌不进备份', async () => {
+  it('存储位置隔离，断开后不触网，文件替换不解除归属，凭据不进备份', async () => {
     const { a, cloud } = await pair()
     const before = cloud.reads
     cloud.owner = 'owner-B'
@@ -221,7 +233,7 @@ describe('分设备双向同步', () => {
     await a.edit(entry('offline'))
     await expect(a.ok()).rejects.toMatchObject({ code: 'unlinked' })
     await a.repo.replace(await a.read(), initial())
-    await expect(link(a.repo, await a.read(), cloud.owner)).rejects.toMatchObject({
+    await expect(link(a.repo, await a.read(), cloud.owner, cloud.provider)).rejects.toMatchObject({
       code: 'wrong-account',
     })
     expect(cloud.reads).toBe(before)
@@ -343,40 +355,72 @@ describe('分设备双向同步', () => {
   })
 })
 
-it('Drive 与 S3 必须显式断开后才能切换，两端分别核对归属，旧版无 provider 的关联仍可读', async () => {
-  const drive = new Storage()
-  const { repo, read, ok } = await device(drive, initial())
+it('WebDAV 与 S3 可分别保存，切换只启用一项，并保留各自的归属和凭据', async () => {
+  const dav = new Storage()
+  const { repo, read, ok } = await device(dav, initial())
+  const available = { iv: 'webdav', ciphertext: 'sealed-dav' }
+  await link(repo, await read(), dav.owner, dav.provider, available)
   const s3 = new Storage('s3')
   s3.owner = 'folder-A'
-  await repo.reconcile(await read(), [], { provider: undefined })
   await ok()
   const syncS3 = () => synchronize(repo, s3, new AbortController().signal)
   await expect(syncS3()).rejects.toMatchObject({ code: 'wrong-account' })
-  await expect(link(repo, await read(), s3.owner, s3.provider)).rejects.toMatchObject({ code: 'busy' })
   expect(s3.reads).toBe(0)
-  const separate = await unlink(repo, await read())
-  const sealed = { iv: 'nonce', ciphertext: 'sealed-test-data' }
+  const sealed = { iv: 'nonce', ciphertext: 'sealed-test-data', owner: s3.owner }
+  const before = await read()
+  const separate = await saveInactive(repo, before, 's3', sealed)
+  expect(separate.head).toMatchObject({
+    provider: 'webdav',
+    linked: true,
+    savedS3: sealed,
+    autoS3: false,
+    autoWebDAV: true,
+    syncedRevision: separate.head.revision,
+    lastSync: before.head.lastSync,
+  })
+  expect(separate.head.s3Owner).toBeUndefined()
+  await expect(syncS3()).rejects.toMatchObject({ code: 'wrong-account' })
+  expect(s3.reads).toBe(0)
   const linked = await link(repo, separate, s3.owner, s3.provider, sealed)
   expect(linked.head).toMatchObject({
     provider: 's3',
     lastSync: null,
-    owner: drive.owner,
+    webdavOwner: dav.owner,
+    autoWebDAV: false,
+    savedWebDAV: available,
     s3Owner: s3.owner,
     autoS3: true,
     savedS3: sealed,
   })
   await expect(syncS3()).resolves.toMatchObject({ type: 'done', uploaded: true })
   expect(s3.writes).toBe(1)
-  const before = drive.reads
+  const priorReads = dav.reads
   await expect(ok()).rejects.toMatchObject({ code: 'wrong-account' })
-  expect(drive.reads).toBe(before)
+  expect(dav.reads).toBe(priorReads)
+  const forgot = await unlink(repo, await read(), 'webdav')
+  expect(forgot.head).toMatchObject({
+    linked: true,
+    provider: 's3',
+    autoS3: true,
+    savedS3: sealed,
+    syncedRevision: forgot.head.revision,
+  })
+  expect(forgot.head.savedWebDAV).toBeUndefined()
+  const changed = await repo.edit(forgot, [put(entry('local'))])
+  const resaved = await saveInactive(repo, changed.snapshot, 'webdav', {
+    ...available,
+    owner: dav.owner,
+  })
+  expect(resaved.head.syncedRevision).toBe(forgot.head.syncedRevision)
+  await expect(link(repo, forgot, dav.owner, 'webdav', available)).rejects.toBeInstanceOf(Conflict)
+  expect((await read()).head.provider).toBe('s3')
   const replaced = await repo.replace(await read(), initial())
   expect(replaced.head.linked).toBe(false)
   expect(replaced.head.savedS3).toEqual(sealed)
   expect(replaced.head.autoS3).toBe(false)
   await expect(link(repo, replaced, 'other', 's3')).rejects.toMatchObject({ code: 'wrong-account' })
-  await expect(link(repo, replaced, 'other', 'drive')).rejects.toMatchObject({ code: 'wrong-account' })
-  await link(repo, replaced, drive.owner)
+  await expect(link(repo, replaced, 'other', 'webdav')).rejects.toMatchObject({ code: 'wrong-account' })
+  await link(repo, replaced, dav.owner, dav.provider)
   await ok()
   expect((await read()).head.savedS3).toEqual(sealed)
   expect(exportFile((await read()).rows)).not.toMatch(

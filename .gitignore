@@ -23,12 +23,11 @@ Thumbs.db
 # Local tests and preview builds
 test-results/
 playwright-report/
-reference/preview.html
+archive/prototype/preview.html
 
 # Device configuration, credentials and signing material
 .env
 .env.*
-!.env.example
 *.keystore
 *.jks
 *.pem
@@ -49,6 +48,7 @@ GoogleService-Info.plist
 
 # Personal records, exports and databases
 年轮备份*.json
+年轮凭据*.json
 *.db
 *.db-*
 *.sqlite*

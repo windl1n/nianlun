@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { IndexedDriver } from '../../src/storage/indexed'
 import { newHead, put, remove, Repository } from '../../src/storage/repository'
 import { uid, type Version } from '../../src/domain/model'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 
 const sample = (prefix: string) =>
   fixture(Array.from({ length: 570 }, (_, i) => entry(prefix + i, { note: prefix, ord: i + 1 })))
@@ -30,7 +30,8 @@ it('v1 已有关联与导入副本，首次写到一半失败后重开，原数�
     ...newHead(),
     revision: 91,
     hasRecovery: true,
-    owner: 'a'.repeat(64),
+    s3Owner: 'a'.repeat(64),
+    provider: 's3',
     linked: true,
     syncedRevision: 88,
   }

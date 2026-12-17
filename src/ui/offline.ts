@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { native, busy, modal, confirmBox, inform } from './store'
-import { syncState, inFlight, review } from './cloud'
+import { setup, inFlight, review } from './sync/controller'
 export const offline = ref<'pending' | 'ready' | 'failed' | 'native'>(native ? 'native' : 'pending')
 export const canUpdate = ref(false)
 export const checking = ref(false)
@@ -29,7 +29,7 @@ const editing = () =>
   confirmBox.value ||
   inFlight.value ||
   review.value ||
-  syncState.stage === 'confirm'
+  setup.stage === 'confirm'
 let listening = false
 let inspection = 0
 export async function verifyOffline(repair = false) {

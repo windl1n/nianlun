@@ -1,9 +1,22 @@
 import { expect, chromium } from '@playwright/test'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { listenLocal, staticSite } from '../e2e/serve.mjs'
-import { legacy } from '../legacy.mjs'
-import { webView, act, cold, shot, out, waitNode, tapNode, adb, shell, tree } from './device.mjs'
+import { executablePath } from '../support/chromium.mjs'
+import { listenLocal, staticSite } from '../support/serve.mjs'
+import { legacy } from '../support/legacy.mjs'
+import {
+  webView,
+  act,
+  cold,
+  shot,
+  out,
+  waitNode,
+  tapNode,
+  adb,
+  shell,
+  tree,
+  pickJSON,
+} from './device.mjs'
 import assert from 'node:assert/strict'
 
 const sum = (p) => p.locator('.nl-table-row.foot .nl-sum')
@@ -39,23 +52,7 @@ async function exportAndroid(p, path) {
   return read(path)
 }
 async function importAndroid(p, path) {
-  const filename = 'QA-' + Date.now() + '.json'
-  const target = '/sdcard/Download/' + filename
-  adb('push', path, target)
-  shell(
-    'am',
-    'broadcast',
-    '-a',
-    'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
-    '-d',
-    'file://' + target,
-  )
-  await delay(1400)
-  await act(p, 'page:settings').click()
-  await act(p, 'upload').click()
-  const node = await waitNode(new RegExp('text="' + filename.replace('.json', '(\\.json)?') + '"'))
-  shot('pick-document')
-  tapNode(node)
+  await pickJSON(p, path, 'upload')
   await expect(p.locator('dialog[open]')).toContainText('导入预览', { timeout: 12000 })
   await delay(600)
   shot('preview')
@@ -64,12 +61,9 @@ async function importAndroid(p, path) {
 const fromAndroid = out + 'piano-40.json'
 const fromWeb = out + 'browser.json'
 const backToWeb = out + 'returned.json'
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const server = staticSite()
 const urlBase = await listenLocal(server)
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN || (existsSync(chrome) ? chrome : undefined),
-})
+const browser = await chromium.launch({ executablePath })
 try {
   cold()
   await webView(async (p) => {

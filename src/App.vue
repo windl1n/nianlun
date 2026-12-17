@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { App as MobileApp } from '@capacitor/app'
-import { startSync, syncNotice } from './ui/cloud'
+import { startSync, syncNotice } from './ui/sync/controller'
 import { Icon } from './ui/icons'
 import {
   initialize,
@@ -22,21 +22,22 @@ import {
   quick,
   refresh,
 } from './ui/store'
-import Home from './components/Home.vue'
-import Activities from './components/Activities.vue'
-import Ring from './components/Ring.vue'
-import Settings from './components/Settings.vue'
-import SyncStatus from './components/SyncStatus.vue'
-import Failure from './components/Failure.vue'
-import Sheet from './components/Sheet.vue'
-import EntryDialog from './components/EntryDialog.vue'
-import ActivityDialog from './components/ActivityDialog.vue'
-import CategoryDialog from './components/CategoryDialog.vue'
-import ImportDialog from './components/ImportDialog.vue'
-import MonthDialog from './components/MonthDialog.vue'
-import Details from './components/Details.vue'
-import Picker from './components/Picker.vue'
-import FilterDialog from './components/FilterDialog.vue'
+import RecordsPage from './ui/records/RecordsPage.vue'
+import ActivitiesPage from './ui/activities/ActivitiesPage.vue'
+import StatsPage from './ui/stats/StatsPage.vue'
+import SettingsPage from './ui/settings/SettingsPage.vue'
+import SyncStatus from './ui/sync/SyncStatus.vue'
+import SaveError from './ui/components/SaveError.vue'
+import Sheet from './ui/components/Sheet.vue'
+import EntryDialog from './ui/records/EntryDialog.vue'
+import ActivityDialog from './ui/activities/ActivityDialog.vue'
+import CategoryDialog from './ui/activities/CategoryDialog.vue'
+import ImportDialog from './ui/settings/ImportDialog.vue'
+import CredentialDialog from './ui/sync/CredentialDialog.vue'
+import MonthlyEntryDialog from './ui/activities/MonthlyEntryDialog.vue'
+import ActivityDetails from './ui/activities/ActivityDetails.vue'
+import ActivityPicker from './ui/records/ActivityPicker.vue'
+import FilterDialog from './ui/stats/FilterDialog.vue'
 const nav = [
   ['home', 'notebook-text', '记录'],
   ['activities', 'layers', '活动'],
@@ -203,14 +204,14 @@ onMounted(async () => {
       </button>
     </aside>
     <main class="nl-main">
-      <Failure v-if="!modal && !confirmBox" />
-      <Home v-if="view.page === 'home'" />
-      <Activities v-else-if="view.page === 'activities'" />
-      <Ring v-else-if="view.page === 'ring'" />
-      <Settings v-else />
+      <SaveError v-if="!modal && !confirmBox" />
+      <RecordsPage v-if="view.page === 'home'" />
+      <ActivitiesPage v-else-if="view.page === 'activities'" />
+      <StatsPage v-else-if="view.page === 'ring'" />
+      <SettingsPage v-else />
     </main>
     <template v-if="modal">
-      <Picker v-if="modal.type === 'pick'" :date="modal.date" :cat="modal.cat" />
+      <ActivityPicker v-if="modal.type === 'pick'" :date="modal.date" :cat="modal.cat" />
       <EntryDialog v-else-if="modal.type === 'entry'" :a="modal.a" :date="modal.date" :old="modal.old" />
       <ActivityDialog
         v-else-if="modal.type === 'activity'"
@@ -220,6 +221,7 @@ onMounted(async () => {
         :date="modal.date"
       />
       <CategoryDialog v-else-if="modal.type === 'category'" :cat="modal.cat" />
+      <CredentialDialog v-else-if="modal.type === 'credentials'" :file="modal.file" />
       <ImportDialog v-else-if="modal.type === 'import'" :preview="modal.preview" />
       <FilterDialog
         v-else-if="modal.type === 'filter'"
@@ -228,13 +230,13 @@ onMounted(async () => {
         :key="modal.mode"
       />
       <FilterDialog v-else-if="modal.type === 'combo'" mode="menu" :id="modal.id" key="menu" />
-      <Details
+      <ActivityDetails
         v-else-if="modal.type === 'detail' || modal.type === 'fix'"
         :key="modal.type + snapshot!.head.revision"
         :id="modal.a"
         :fix="modal.type === 'fix'"
       />
-      <MonthDialog
+      <MonthlyEntryDialog
         v-else-if="modal.type === 'history'"
         :key="modal.old?.id"
         :id="modal.a"

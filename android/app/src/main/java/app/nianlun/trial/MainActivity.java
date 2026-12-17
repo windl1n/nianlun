@@ -9,8 +9,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(JournalPlugin.class);
-        registerPlugin(DriveAuthPlugin.class);
-        registerPlugin(S3CredentialsPlugin.class);
+        registerPlugin(SyncCredentialsPlugin.class);
+        registerPlugin(WebDavPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

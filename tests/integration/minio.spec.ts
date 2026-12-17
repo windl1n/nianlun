@@ -28,7 +28,7 @@ async function stage(page: Page, name: string) {
   await expect
     .poll(async () => {
       const state = await panel(page).getAttribute('data-stage')
-      return state === 'error' ? await panel(page).locator('.nl-drive-msg').innerText() : state
+      return state === 'error' ? await panel(page).locator('.nl-sync-msg').innerText() : state
     })
     .toBe(name)
 }
@@ -45,12 +45,12 @@ async function setup(page: Page, endpoint: string) {
   await expect(panel(page)).toContainText(bucket + '/' + prefix)
 }
 async function confirm(page: Page) {
-  await act(page, 'drive:confirm').click()
+  await act(page, 'sync:confirm').click()
   await stage(page, 'done')
 }
 async function sync(page: Page, result = 'done') {
   await nav(page, 'settings')
-  await act(page, 'drive:sync').click()
+  await act(page, 'sync:now').click()
   await stage(page, result)
 }
 
@@ -114,6 +114,10 @@ test('MinIO 上验证签名、中文目录、跨设备离线合并、冲突、�
       await setup(a, endpoint)
       expect(requests).toEqual(['GET /' + bucket + '/'])
       await confirm(a)
+      const prior = requests.length
+      await act(a, 'sync:test').click()
+      await expect(panel(a)).toContainText('连接成功')
+      expect(requests.slice(prior)).toEqual(['GET /' + bucket + '/'])
       await setup(b, endpoint)
       await confirm(b)
       for (const [page, min] of [
@@ -152,7 +156,7 @@ test('MinIO 上验证签名、中文目录、跨设备离线合并、冲突、�
       await sync(a)
       await sync(b, 'review')
       await panel(b).locator('label').filter({ hasText: '乙的版本' }).click()
-      await act(b, 'drive:resolve').click()
+      await act(b, 'sync:resolve').click()
       await stage(b, 'done')
       await sync(a)
       await nav(a, 'home')
@@ -176,20 +180,20 @@ test('MinIO 上验证签名、中文目录、跨设备离线合并、冲突、�
       await sync(b)
       await nav(b, 'home')
       await expect(sum(b)).toHaveText('40')
-      await act(a, 'drive:disconnect').click()
+      await act(a, 'sync:disconnect').click()
       await submit(a)
       await expect(panel(a)).toContainText('未开启')
-      await expect(act(a, 'sync:drive')).toBeEnabled()
+      await expect(act(a, 'sync:webdav')).toBeEnabled()
       const paused = requests.length
       await a.reload()
-      await expect(act(a, 's3:restore')).toBeEnabled()
+      await expect(act(a, 'sync:restore')).toBeEnabled()
       expect(requests).toHaveLength(paused)
-      await act(a, 's3:restore').click()
+      await act(a, 'sync:restore').click()
       await stage(a, 'confirm')
       await confirm(a)
-      await act(a, 's3:delete').click()
+      await act(a, 'sync:delete').click()
       await submit(a)
-      await expect(act(a, 's3:restore')).toHaveCount(0)
+      await expect(act(a, 'sync:restore')).toHaveCount(0)
       await expect(a.locator('#s3-secret-key')).toHaveValue('')
       await a.reload()
       await expect(a.locator('#s3-endpoint')).toHaveValue(endpoint)

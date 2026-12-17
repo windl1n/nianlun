@@ -12,7 +12,7 @@ const identity = z.object({
 const header = z.object({
   application: z.literal('nianlun'),
   format: z.literal(2),
-  drive: identity.optional(),
+  webdav: identity.optional(),
   s3: identity.optional(),
 })
 
@@ -47,8 +47,7 @@ export async function decode(provider: Provider, text: string, owner: string, ac
     const meta = header.parse(JSON.parse(text))[provider]
     if (!meta || meta.writer !== actor || meta.owner !== owner) throw new SyncError('invalid')
     const { rows, checked } = await openDocument(text)
-    // Old Drive replicas predate checksums. S3 has always required one.
-    if (provider === 's3' && !checked) throw new SyncError('invalid')
+    if (!checked) throw new SyncError('invalid')
     return rows
   } catch {
     throw new SyncError('invalid')

@@ -53,11 +53,7 @@ export const test = runner.extend<{ errors: string[] }>({
           return
         // During this single fault injection the test server closes the socket
         // after accepting a write. The UI must still report it and converge.
-        if (
-          info.tags.includes('@drop-response') &&
-          /http:\/\/127\.0\.0\.1:\d+\/upload\/drive\/v3\/files/.test(text)
-        )
-          return
+        if (info.tags.includes('@drop-response') && /http:\/\/127\.0\.0\.1:\d+\/dav\//.test(text)) return
         if (!text.includes('Failed to load resource')) errors.push(text)
       })
       await use(errors)

@@ -1,7 +1,7 @@
 import { test, expect, act, boot, dialog, file, nav, submit, sum } from './fixtures'
 import { newHead } from '../../src/storage/repository'
 import { openDocument } from '../../src/domain/backup'
-import { entry, fixture } from '../fixtures'
+import { entry, fixture } from '../support/journal'
 
 test('旧网页库写入中断后重开可重试，升级不丢原始实体、版本与导入前副本', async ({ page: p }) => {
   const old = fixture([

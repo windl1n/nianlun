@@ -23,6 +23,7 @@
           webTools = {
             packages = [ pkgs.nodejs_24 pkgs.chromium ];
             CHROME_BIN = "${pkgs.chromium}/bin/chromium";
+            HTTPD_ROOT = "${pkgs.apacheHttpd}";
             PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
           };
         in {
@@ -72,16 +73,14 @@
             src = pkgs.lib.fileset.toSource {
               root = ./.;
               fileset = pkgs.lib.fileset.unions [
-                ./index.html ./package.json ./package-lock.json
+                ./LICENSE ./index.html ./package.json ./package-lock.json
                 ./tsconfig.json ./tsconfig.charts.json ./vite.config.ts
                 ./capacitor.config.ts ./playwright.config.ts
-                ./playwright.avd.config.ts ./playwright.engines.config.ts
-                ./playwright.minio.config.ts
                 ./src ./public ./scripts ./tests
               ];
             };
             nodejs = pkgs.nodejs_24;
-            npmDepsHash = "sha256-BWjTSmF1pkW7+qD+xen20iZUEvY+wqowIWU+ROcK5Oo=";
+            npmDepsHash = "sha256-X24EBR/4wOB0GYpkToYIi3Xl8US+DmMaj9truhXx7oU=";
             allowSubstitutes = false;
             doCheck = true;
             checkPhase = "npm test";
@@ -112,7 +111,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           site = self.packages.${system}.default;
           serve = pkgs.writeShellScript "nianlun" ''
-            exec ${pkgs.nodejs_24}/bin/node ${./scripts/serve.mjs} ${site}/nianlun
+            exec ${pkgs.nodejs_24}/bin/node ${./scripts/web/serve.mjs} ${site}/nianlun
           '';
         in {
           default = {

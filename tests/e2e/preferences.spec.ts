@@ -1,7 +1,7 @@
 import { test, expect, act, boot, nav, dialog, submit, file, restoreJSON } from './fixtures'
 import { exportFile, decodeFile } from '../../src/domain/backup'
 import { readStats } from '../../src/domain/model'
-import { fixture, entry } from '../fixtures'
+import { fixture, entry } from '../support/journal'
 import { Journal } from '../../src/domain/journal'
 
 test('主题和活动页默认筛选跨重开与导入保留，临时切换只影响这次浏览', async ({ page: p }) => {

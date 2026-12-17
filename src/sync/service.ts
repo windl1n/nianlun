@@ -3,7 +3,8 @@ import {
   Conflict,
   type Provider,
   type Repository,
-  type SealedS3,
+  type Head,
+  type SealedCredentials,
   type Snapshot,
 } from '../storage/repository'
 import { delta, planMerge, resolveMerge, type Plan } from './merge'
@@ -35,13 +36,16 @@ export type Problem =
   | 'busy'
   | 'cancelled'
   | 'configuration'
-  | 'unavailable'
   | 'insecure'
-  | 'google-script'
+  | 'vault'
+  | 'webdav-folder'
+  | 'webdav-method'
+  | 'webdav-auth'
+  | 'webdav-redirect'
+  | 'webdav-conflict'
   | 's3-signature'
   | 's3-clock'
   | 's3-bucket'
-  | 's3-vault'
 export class SyncError extends Error {
   constructor(readonly code: Problem) {
     super(code)
@@ -59,35 +63,68 @@ export interface Complete {
   updated: number
   renamed: string[]
 }
-function binding(base: Snapshot, provider: Provider) {
-  return provider === 's3' ? base.head.s3Owner : base.head.owner
+export function binding(head: Head, provider: Provider) {
+  return provider === 's3'
+    ? { owner: head.s3Owner ?? head.savedS3?.owner, saved: head.savedS3, auto: head.autoS3 }
+    : {
+        owner: head.webdavOwner ?? head.savedWebDAV?.owner,
+        saved: head.savedWebDAV,
+        auto: head.autoWebDAV,
+      }
 }
-export function ensureOwner(base: Snapshot, owner: string, provider: Provider = 'drive') {
-  const bound = binding(base, provider)
-  if (base.head.linked && (base.head.provider ?? 'drive') !== provider) throw new SyncError('busy')
-  if (!owner || ((bound || base.head.linked) && bound !== owner)) throw new SyncError('wrong-account')
+export function ensureOwner(base: Snapshot, owner: string, provider: Provider) {
+  // Only a confirmed sync binds the journal. A saved address can still be corrected.
+  const bound = provider === 's3' ? base.head.s3Owner : base.head.webdavOwner
+  const active = base.head.linked && base.head.provider === provider
+  if (!owner || ((bound || active) && bound !== owner)) throw new SyncError('wrong-account')
+}
+export function saveInactive(
+  repo: Repository,
+  base: Snapshot,
+  provider: Provider,
+  saved: SealedCredentials & { owner: string },
+) {
+  if (base.head.linked && base.head.provider === provider) throw new SyncError('busy')
+  ensureOwner(base, saved.owner, provider)
+  return repo.reconcile(base, [], {
+    ...(!base.head.linked && { provider }),
+    ...(provider === 's3'
+      ? { savedS3: saved, autoS3: false }
+      : { savedWebDAV: saved, autoWebDAV: false }),
+  })
 }
 export async function link(
   repo: Repository,
   base: Snapshot,
   owner: string,
-  provider: Provider = 'drive',
-  savedS3?: SealedS3,
+  provider: Provider,
+  saved?: SealedCredentials,
 ) {
   ensureOwner(base, owner, provider)
-  if (base.head.linked && provider === 'drive') return base
+  const stored = saved ?? binding(base.head, provider).saved
+  if (stored?.owner && stored.owner !== owner) throw new SyncError('wrong-account')
   return repo.reconcile(base, [], {
     ...(provider === 's3'
-      ? { s3Owner: owner, savedS3: savedS3 ?? base.head.savedS3, autoS3: !!savedS3 }
-      : { owner }),
+      ? { s3Owner: owner, savedS3: stored }
+      : { webdavOwner: owner, savedWebDAV: stored }),
+    autoS3: provider === 's3' && !!saved,
+    autoWebDAV: provider === 'webdav' && !!saved,
     provider,
     linked: true,
-    lastSync: base.head.linked ? base.head.lastSync : null,
+    lastSync: base.head.linked && base.head.provider === provider ? base.head.lastSync : null,
     syncedRevision: 0,
   })
 }
-export async function unlink(repo: Repository, base: Snapshot) {
-  return repo.reconcile(base, [], { linked: false, autoS3: false })
+export async function unlink(repo: Repository, base: Snapshot, forget?: Provider) {
+  return repo.reconcile(base, [], {
+    ...((!forget || forget === base.head.provider) && {
+      linked: false,
+      autoS3: false,
+      autoWebDAV: false,
+    }),
+    ...(forget === 's3' && { savedS3: undefined, autoS3: false }),
+    ...(forget === 'webdav' && { savedWebDAV: undefined, autoWebDAV: false }),
+  })
 }
 export async function saveReview(repo: Repository, review: Review, decisions: Map<Key, number>) {
   const { base, plan } = review
@@ -105,16 +142,16 @@ export async function synchronize(
   cloud: Cloud,
   signal: AbortSignal,
   automatic = false,
+  saved?: SealedCredentials,
 ): Promise<Review | Complete> {
   const base = await repo.driver.read()
   ensureActive(signal)
   // A different tab can switch to manual while this one is waiting for the lock.
   if (automatic && base.head.manualSync) throw new SyncError('cancelled')
-  if (!base.head.linked) throw new SyncError('unlinked')
-  if (
-    (base.head.provider ?? 'drive') !== cloud.provider ||
-    binding(base, cloud.provider) !== cloud.owner
-  )
+  const current = binding(base.head, cloud.provider)
+  if (!base.head.linked || (saved && (!current.auto || saved.iv !== current.saved?.iv)))
+    throw new SyncError('unlinked')
+  if (base.head.provider !== cloud.provider || current.owner !== cloud.owner)
     throw new SyncError('wrong-account')
   const replicas = await cloud.read(signal)
   ensureActive(signal)

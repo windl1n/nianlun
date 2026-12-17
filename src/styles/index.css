@@ -1,12 +1,12 @@
 @import './base.css';
 @import './pages.css';
 @import './dialog.css';
-@import './small.css';
-@import './revision.css';
+@import './responsive.css';
+@import './interactions.css';
 @import './sky.css';
-@import './marks.css';
+@import './comparisons.css';
 @import './controls.css';
 @import './preferences.css';
 @import './app.css';
-@import './drive.css';
+@import './sync.css';
 @import './themes.css';
