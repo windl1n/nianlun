@@ -123,6 +123,33 @@ test('分类下的长标题不挤掉进度单位，无总量时只显示位置',
   }
 })
 
+test('方块只渲染当前一组，翻组保留进度，长页码和自定义单位在窄屏不溢出', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 640 })
+  await boot(p)
+  await act(p, 'quick').click()
+  await dialog(p).locator('[name=name]').fill('长篇小说')
+  await dialog(p).locator('[name=unit]').fill('阅读章节')
+  await dialog(p).locator('[name=total]').fill('999999999')
+  await submit(p)
+  const pos = p.locator('#nl-pos')
+  await pos.fill('126')
+  await dialog(p).getByText('方块', { exact: true }).click()
+  const blocks = dialog(p).getByRole('group', { name: '点选进度' })
+  await expect(blocks.getByRole('button')).toHaveCount(14)
+  await expect(blocks.getByLabel('第 126 阅读章节')).toHaveAttribute('aria-pressed', 'true')
+  await dialog(p).getByLabel('下一组进度').click()
+  await expect(pos).toHaveValue('126')
+  await blocks.getByLabel('第 130 阅读章节').click()
+  await expect(pos).toHaveValue('130')
+  await pos.fill('999999999')
+  await expect(dialog(p).getByLabel('下一组进度')).toBeDisabled()
+  await expect(blocks.getByLabel('第 999999999 阅读章节')).toHaveAttribute('aria-pressed', 'true')
+  await overflow(p)
+  await dialog(p).getByText('滑块', { exact: true }).click()
+  await expect(dialog(p).getByRole('slider')).toHaveValue('999999999')
+  await overflow(p)
+})
+
 test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({ page: p }) => {
   await p.setViewportSize({ width: 568, height: 320 })
   await boot(p)
@@ -131,14 +158,19 @@ test('矮横屏可以同时看到双滚轮、进度、备注和保存', async ({
   await dialog(p).locator('[name=unit]').fill('页')
   await dialog(p).locator('[name=eff]').check()
   await submit(p)
-  for (const selector of ['.nl-dials', '#nl-pos', '[name=note]', '#nl-save-entry']) {
-    await expect(dialog(p).locator(selector)).toBeInViewport({ ratio: 0.99 })
+  for (const mode of ['滑块', '方块']) {
+    await dialog(p).getByRole('button', { name: mode }).click()
+    for (const selector of ['.nl-dials', '#nl-pos', '[name=note]', '#nl-save-entry']) {
+      await expect(dialog(p).locator(selector)).toBeInViewport({ ratio: 0.99 })
+    }
+    await overflow(p)
   }
-  await overflow(p)
   await shot(p, '568-landscape')
-  await dialog(p).locator('#nl-pos').fill('13')
+  await dialog(p).getByLabel('第 13 页').click()
+  await expect(act(p, 'entry:done')).toHaveAttribute('aria-pressed', 'false')
   await p.setViewportSize({ width: 320, height: 568 })
   await expect(dialog(p).locator('#nl-pos')).toHaveValue('13')
+  await expect(p.locator('#nl-save-entry')).toBeInViewport({ ratio: 0.99 })
   await record(p, 20, '旋转')
   await expect(p.locator('.nl-entry')).toContainText('旋转')
 })

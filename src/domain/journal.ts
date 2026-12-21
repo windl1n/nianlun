@@ -24,6 +24,19 @@ export function sum<T>(list: readonly T[], fn: (x: T) => number) {
 export const statusText = { active: '进行中', pause: '已暂停', done: '已完成' }
 export const phaseIcon = { active: 'circle-dot', pause: 'circle-pause', done: 'circle-check' }
 export const normalized = (s: string) => s.normalize('NFKC').trim().toLowerCase()
+export function uncategorized(rows: Rows, now = Date.now()): Category {
+  for (const { value } of rows.values())
+    if (value?.kind === 'category' && normalized(value.name) === '未分类') return value
+  // A previous default category may have been renamed or deleted.
+  let id = 'uncategorized'
+  for (let i = 2; rows.has(`category/${id}`); i++) id = 'uncategorized-' + i
+  return { kind: 'category', id, name: '未分类', icon: 'sprout', color: 'pine', order: now }
+}
+export function withoutCategories(scope: Scope, removed: Map<string, string[]>): Scope | undefined {
+  const cats = scope.cats.filter((id) => !removed.has(id))
+  const ids = [...new Set([...scope.ids, ...scope.cats.flatMap((id) => removed.get(id) ?? [])])]
+  return cats.length || ids.length ? { cats, ids } : undefined
+}
 function dateTerm(word: string) {
   const parts = /^(\d{4})[./-](\d{1,2})(?:[./-](\d{1,2}))?$/.exec(word)
   if (!parts) return
@@ -128,6 +141,16 @@ export class Journal {
   rowsFor = (a: Activity) => this.byActivity.get(a.id) ?? []
   progress = (a: Activity, round = currentRound(a), until = '9999-12-31') =>
     this.positions.get(a.id)?.find((r) => r.round === round && r.date <= until)?.pos ?? 0
+  reachesTotal(a: Activity, pos: number | '', date: string, old?: Entry) {
+    if (!a.unit || !a.total || pos !== a.total || a.status === 'done') return false
+    const round = currentRound(a)
+    if (old && old.round !== round) return false
+    // A backfill must not finish a round whose latest position is still below the total.
+    const latest = this.positions
+      .get(a.id)
+      ?.find((r) => r.round === round && !(r.kind === 'entry' && r.id === old?.id))
+    return !latest || (old ? byTime({ ...old, date }, latest) < 0 : date >= latest.date)
+  }
   // Historical views use the position recorded then, even after starting a new round.
   progressAt = (a: Activity, day: string, today: string) =>
     day < today

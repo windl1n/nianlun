@@ -1,7 +1,7 @@
 import { computed, nextTick, reactive, ref, shallowRef } from 'vue'
 import { Capacitor } from '@capacitor/core'
-import { Journal } from '../domain/journal'
-import { ymd, monday, dayInWeek } from '../domain/calendar'
+import { Journal, withoutCategories } from '../domain/journal'
+import { ymd, monday, dayInWeek, weekDays } from '../domain/calendar'
 import {
   readStats,
   type Key,
@@ -44,6 +44,7 @@ export const view = reactive({
   page: 'home' as Page,
   week: monday(today.value),
   focus: '',
+  positionMode: 'slider' as 'slider' | 'blocks',
   rd: today.value,
   tab: 'active' as Activity['status'] | 'all',
   search: '',
@@ -58,6 +59,22 @@ export const fatal = ref('')
 export const ready = ref(false)
 export const snapshot = shallowRef<Snapshot>()
 export const journal = computed(() => new Journal(snapshot.value?.rows ?? new Map()))
+export const week = computed(() => {
+  const db = journal.value
+  const days = weekDays(view.week)
+  const times = new Map<string, number[]>()
+  const totals = days.map((d, i) => {
+    const rows = db.byDate.get(d) ?? []
+    for (const r of rows) {
+      const cells = times.get(r.a) ?? Array(7).fill(0)
+      cells[i] += r.min
+      times.set(r.a, cells)
+    }
+    return db.minutes(rows)
+  })
+  const shown = (a: Activity) => times.has(a.id) || (a.pin && a.status === 'active')
+  return { days, times, shown, totals, total: totals.reduce((a, b) => a + b) }
+})
 export const theme = computed(() => journal.value.prefs.theme ?? 'mist')
 export const activityTab = computed(() => journal.value.prefs.activityTab ?? 'active')
 export const selectedScope = computed(() =>
@@ -87,6 +104,17 @@ let channel: BroadcastChannel | undefined
 let active: Repository
 export const repository = () => active
 export function adopt(next: Snapshot) {
+  if (view.custom?.cats.length) {
+    const removed = new Map<string, string[]>()
+    for (const id of view.custom.cats) {
+      if (!next.rows.get(`category/${id}`)?.value)
+        removed.set(
+          id,
+          (journal.value.byCategory.get(id) ?? []).map((a) => a.id),
+        )
+    }
+    if (removed.size) view.custom = withoutCategories(view.custom, removed)
+  }
   snapshot.value = next
   if (view.query !== 'all' && !selectedScope.value) view.query = 'all'
 }

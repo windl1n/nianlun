@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect } from 'vitest'
 import { IndexedDriver } from '../../src/storage/indexed'
-import { Conflict, Repository, put, remove } from '../../src/storage/repository'
+import { Conflict, Repository, put, remove, detachCategories } from '../../src/storage/repository'
 import { uid, type Rows, type Key, type Activity } from '../../src/domain/model'
 import { Journal } from '../../src/domain/journal'
 import { decodeFile, exportFile } from '../../src/domain/backup'
@@ -175,6 +175,47 @@ describe('分设备双向同步', () => {
     expect((await b.read()).rows.get('entry/original')?.value).toBeNull()
     expect(dominates({ long: 2, late: 1 }, { long: 1 })).toBe(true)
     expect(dominates({ long: 200 }, { late: 1 })).toBe(false)
+  })
+  it('删除分类与离线新增活动、记录、折叠和筛选合并后，不复活分类或丢失活动', async () => {
+    const { a, b } = await pair()
+    const db = await a.db()
+    const edits = detachCategories(db.rows, new Map([['music', ['p']]])).edits
+    await a.repo.edit(await a.read(), [remove(db.category('music')), ...edits])
+    await b.edit(
+      { ...db.activity('p'), id: 'new', name: '吉他', status: 'pause' },
+      entry('lesson', { a: 'new', min: 30 }),
+      { ...db.prefs, closed: ['music'] },
+      { kind: 'combo', id: 'practice', name: '乐器', cats: ['music'], ids: [] },
+    )
+    await a.ok()
+    await b.ok()
+    await a.ok()
+    const next = await a.db()
+    expect(next.cats.has('music')).toBe(false)
+    expect(next.byCategory.get('uncategorized')?.map((v) => v.id)).toEqual(['new', 'p'])
+    expect(next.activity('new').status).toBe('pause')
+    expect(next.prefs.closed).toEqual([])
+    expect(next.combos.find((c) => c.id === 'practice')).toMatchObject({ cats: [], ids: ['new', 'p'] })
+    expect(next.minutes(next.entries)).toBe(50)
+    expect((await b.read()).rows).toEqual(next.rows)
+  })
+  it('空的未分类被删除后，离线新增的活动转到新分类，保留原删除标记', async () => {
+    const { a, b } = await pair()
+    const db = await a.db()
+    const cat = { ...db.category('music'), id: 'uncategorized', name: '未分类' }
+    await a.edit(cat)
+    await a.ok()
+    await b.ok()
+    await a.repo.edit(await a.read(), [remove(cat)])
+    await b.edit({ ...db.activity('p'), id: 'late', cat: cat.id }, entry('late', { a: 'late' }))
+    await a.ok()
+    await b.ok()
+    await a.ok()
+    const after = await a.db()
+    expect(after.rows.get('category/uncategorized')?.value).toBeNull()
+    expect(after.category(after.activity('late').cat).name).toBe('未分类')
+    expect(after.rowsFor(after.activity('late'))).toHaveLength(1)
+    expect((await b.read()).rows).toEqual(after.rows)
   })
   for (const erase of [false, true]) {
     it(

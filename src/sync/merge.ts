@@ -1,5 +1,6 @@
-import { Journal, normalized } from '../domain/journal'
+import { Journal, normalized, uncategorized } from '../domain/journal'
 import { type Body, type Key, type Rows, type Version, versionSchema } from '../domain/model'
+import { detachCategories } from '../storage/repository'
 
 type Clock = Version['clock']
 export interface Choice {
@@ -13,6 +14,7 @@ export interface Collision {
 export interface Plan {
   rows: Rows
   conflicts: Collision[]
+  members: Map<string, Set<string>>
 }
 export interface Merged {
   rows: Rows
@@ -67,8 +69,15 @@ function creationOrder(v: Version) {
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 export function planMerge(local: Rows, cloud: Rows[]): Plan {
   const groups = new Map<Key, Version[]>()
+  const members = new Map<string, Set<string>>()
   for (const state of [local, ...cloud]) {
     for (const [key, v] of state) {
+      // An offline combination can still select a category another device has removed.
+      if (v.value?.kind === 'activity') {
+        const { cat, id } = v.value
+        if (!members.has(cat)) members.set(cat, new Set())
+        members.get(cat)!.add(id)
+      }
       const current = groups.get(key) ?? []
       if (current.some((x) => dominates(x.clock, v.clock))) continue
       groups.set(key, [...current.filter((x) => !dominates(v.clock, x.clock)), v])
@@ -100,7 +109,7 @@ export function planMerge(local: Rows, cloud: Rows[]): Plan {
       conflicts.push({ key, options })
     }
   }
-  return { rows, conflicts }
+  return { rows, conflicts, members }
 }
 export function resolveMerge(
   plan: Plan,
@@ -129,6 +138,22 @@ export function resolveMerge(
         }
     }
     rows.set(key, changed(versions, chosen, actor, now))
+  }
+  const removed = new Map<string, string[]>()
+  for (const [key, row] of rows) {
+    if (row.value || !key.startsWith('category/')) continue
+    const id = key.slice('category/'.length)
+    const ids = [...(plan.members.get(id) ?? [])].filter((a) => rows.get(`activity/${a}`)?.value)
+    removed.set(id, ids.sort())
+  }
+  if (removed.size) {
+    for (const { key, value } of detachCategories(rows, removed, uncategorized(rows, now)).edits) {
+      const old = rows.get(key)
+      rows.set(
+        key,
+        old ? changed([old], value, actor, now) : { key, value, clock: { [actor]: 1 }, changedAt: now },
+      )
+    }
   }
   // Equal names created on separate installations are distinct entities.
   // Keep both IDs and all references. Disambiguate deterministically.

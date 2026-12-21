@@ -7,7 +7,7 @@
 | 源码与反馈 | [windl1n/nianlun](https://github.com/windl1n/nianlun) · [GitHub Issues](https://github.com/windl1n/nianlun/issues) |
 | 代码与文档 | [MIT](../../LICENSE)，Copyright (c) 2026 windl1n |
 | 计划部署地址 | `https://windl1n.github.io/nianlun/`，基址 `/nianlun/` |
-| Android 正式包 | `io.github.windl1n.nianlun`，0.6.0 版本码为 11，后续发行须递增 |
+| Android 正式包 | `io.github.windl1n.nianlun`，0.6.1 版本码为 12，后续发行须递增 |
 | Android 调试包 | `app.nianlun.trial`，与正式包隔离，[迁移说明](../guide/getting-started.md#android-试用包迁移) |
 
 ## 发布前检查

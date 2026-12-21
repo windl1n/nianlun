@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { steps, uid, keyOf, type Activity, type Category } from '../../domain/model'
+import { uncategorized } from '../../domain/journal'
 import { put } from '../../storage/repository'
 import { journal, busy, close, save, view, open, activityTab } from '../store'
 import { Icon } from '../icons'
@@ -24,7 +25,7 @@ const unit = ref(old?.unit ?? '')
 const step = ref(old?.step ?? 0)
 const total = ref<number | ''>(old?.total || '')
 const eff = ref(old?.eff ?? false),
-  pin = ref(old?.pin ?? true)
+  pin = ref(old?.pin ?? false)
 const show = ref(false),
   nested = ref(false),
   error = ref('')
@@ -40,15 +41,8 @@ function submit() {
     return
   }
   const db = journal.value
-  const existing = cat.value ?? db.categories.find((c) => c.name === '未分类')
-  const parent: Category = existing ?? {
-    kind: 'category',
-    id: db.cats.has('uncategorized') ? uid() : 'uncategorized',
-    name: '未分类',
-    icon: 'sprout',
-    color: 'pine',
-    order: Date.now(),
-  }
+  const parent = cat.value ?? uncategorized(db.rows)
+  const existing = db.cats.has(parent.id)
   if (old && old.unit && total.value && db.progress(old) > total.value) {
     error.value = '总量不能小于当前进度'
     return
@@ -163,8 +157,7 @@ function back() {
       >
       <div class="nl-formrow">
         <label class="nl-field"
-          ><span>进度单位</span
-          ><input name="unit" maxlength="4" placeholder="如 页、集（可选）" v-model="unit"
+          ><span>进度单位</span><input name="unit" maxlength="4" placeholder="可选或自填" v-model="unit"
         /></label>
         <label class="nl-field"
           ><span>总量</span
@@ -178,8 +171,22 @@ function back() {
             v-model.number="total"
         /></label>
       </div>
-      <label class="nl-tick"><input type="checkbox" name="eff" v-model="eff" />启用有效度</label>
-      <label class="nl-tick"><input type="checkbox" name="pin" v-model="pin" />置顶到周矩阵</label>
+      <div class="nl-seg" role="group" aria-label="常用进度单位">
+        <button
+          v-for="item in ['集', '页', '章', '课', '次', '首']"
+          :key="item"
+          type="button"
+          :class="{ on: unit === item }"
+          :aria-pressed="unit === item"
+          @click="unit = unit === item ? '' : item"
+        >
+          {{ item }}
+        </button>
+      </div>
+      <div class="nl-formrow">
+        <label class="nl-tick"><input type="checkbox" name="eff" v-model="eff" />启用有效度</label>
+        <label class="nl-tick"><input type="checkbox" name="pin" v-model="pin" />置顶到周矩阵</label>
+      </div>
     </div>
     <div class="nl-form-error" role="alert">{{ error }}</div>
     <button class="nl-pri nl-full" type="submit" :disabled="busy">

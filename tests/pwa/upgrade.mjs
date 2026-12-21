@@ -12,7 +12,7 @@ import { executablePath } from '../support/chromium.mjs'
 const previous = process.argv[2] || '.tools/previous03/dist'
 const previousVersion = process.argv[3] || '0.3.0'
 assert.ok(
-  ['0.3.0', '0.4.0', '0.4.1', '0.5.0', '0.5.1', '0.5.2'].includes(previousVersion),
+  ['0.3.0', '0.4.0', '0.4.1', '0.5.0', '0.5.1', '0.5.2', '0.6.0'].includes(previousVersion),
   'Unknown previous build',
 )
 const mobile = previousVersion !== '0.3.0'

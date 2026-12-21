@@ -30,6 +30,26 @@ test('查看历史进度包含当天修正，再来一遍后当前进度从零�
   expect(db.progressAt(activity, '2026-12-10', today)).toBe(8)
   expect(db.progressAt(activity, today, today)).toBe(0)
 })
+test('仅当前遍最后生效的进度能自动完成，按日期、同日顺序和修正判定', () => {
+  const first = entry('early', { a: 't', pos: 7 })
+  const last = entry('late', { a: 't', pos: 8, ord: 3 })
+  const db = new Journal(
+    fixture([
+      first,
+      { kind: 'correction', id: 'fix', a: 't', date: today, round: 'first', ord: 2, pos: 6 },
+      last,
+    ]),
+  )
+  const a = db.activity('t')
+  expect(db.reachesTotal(a, 12, today)).toBe(true)
+  expect(db.reachesTotal(a, 12, today, first)).toBe(false)
+  expect(db.reachesTotal(a, 12, today, last)).toBe(true)
+  expect(db.reachesTotal(a, 12, '2026-12-12', last)).toBe(false)
+  expect(db.reachesTotal({ ...a, rounds: ['first', 'again'] }, 12, today, last)).toBe(false)
+  expect(db.reachesTotal({ ...a, status: 'done' }, 12, today)).toBe(false)
+  expect(db.reachesTotal({ ...a, total: null }, 12, today)).toBe(false)
+  expect(db.reachesTotal(a, '', today)).toBe(false)
+})
 const ledger = () => {
   const rows = [10, 20, 20, 20, 20].map((min, i) =>
     entry('p' + i, { min, ord: i, date: plus('2026-12-07', [0, 1, 3, 6, 6][i]) }),

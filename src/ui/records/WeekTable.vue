@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import {
   md,
   dayN,
-  weekDays,
   monday,
   monthN,
   yearN,
@@ -13,16 +12,15 @@ import {
   validDate,
 } from '../../domain/calendar'
 import { fmt } from '../../domain/journal'
-import { today, view, open, quick, journal, updatePrefs, busy } from '../store'
+import { today, view, week, open, quick, journal, updatePrefs, busy } from '../store'
 import { showDatePicker } from '../datePicker'
 import { Icon } from '../icons'
 import type { Activity } from '../../domain/model'
 import Chip from '../components/Chip.vue'
-const week = computed(() => weekDays(view.week))
 const current = computed(() => view.week === monday(today.value))
 const title = computed(() => {
   const ws = view.week,
-    we = week.value[6]
+    we = week.value.days[6]
   if (yearN(ws) !== yearN(we)) return yearN(ws) + '年12月–' + yearN(we) + '年1月'
   return monthN(ws) === monthN(we)
     ? cnMonth(ws)
@@ -30,16 +28,7 @@ const title = computed(() => {
 })
 const matrix = computed(() => {
   const db = journal.value
-  const times = new Map<string, number[]>()
-  const totals = week.value.map((d, i) => {
-    const rows = db.byDate.get(d) ?? []
-    for (const r of rows) {
-      const cells = times.get(r.a) ?? Array(7).fill(0)
-      cells[i] += r.min
-      times.set(r.a, cells)
-    }
-    return db.minutes(rows)
-  })
+  const { days, times, shown } = week.value
   const prefs = db.prefs
   const rows: {
     id: string
@@ -52,20 +41,16 @@ const matrix = computed(() => {
     single: boolean
     collapsed: boolean
   }[] = []
-  const shown = (a: Activity) => times.has(a.id) || (a.pin && a.status === 'active')
   function row(a: Activity, type = '', children = [a]) {
     const isGroup = type === 'category'
-    const cells = week.value.map((_, i) =>
-      children.reduce((v, item) => v + (times.get(item.id)?.[i] ?? 0), 0),
-    )
+    const cells = days.map((_, i) => children.reduce((v, item) => v + (times.get(item.id)?.[i] ?? 0), 0))
     const name = isGroup ? db.category(a.cat).name : a.name
     rows.push({
       id: isGroup ? 'group/' + a.cat : a.id,
       a,
       type,
       name,
-      position:
-        !isGroup && a.unit ? db.progressAt(a, view.focus || week.value[6], today.value) : undefined,
+      position: !isGroup && a.unit ? db.progressAt(a, view.focus || days[6], today.value) : undefined,
       cells,
       total: cells.reduce((a, b) => a + b),
       single: children.length === 1,
@@ -80,7 +65,7 @@ const matrix = computed(() => {
       if (!prefs.closed.includes(cat.id)) for (const a of group) row(a, 'sub')
     }
   } else for (const a of db.activities.filter(shown)) row(a)
-  return { rows, totals, total: totals.reduce((a, b) => a + b) }
+  return rows
 })
 const selectedDay = computed(() => view.focus || dayInWeek(view.week, today.value))
 function jump(event: Event) {
@@ -168,7 +153,7 @@ function toggle(a: Activity, group: boolean) {
           {{ journal.prefs.groups ? '分类' : '活动' }}<Icon name="chevrons-up-down" />
         </button>
         <button
-          v-for="(d, i) in week"
+          v-for="(d, i) in week.days"
           :key="d"
           class="nl-date"
           :class="{ chosen: chosen(d) }"
@@ -183,7 +168,7 @@ function toggle(a: Activity, group: boolean) {
         <span class="nl-sum">合计</span>
       </div>
       <div
-        v-for="row in matrix.rows"
+        v-for="row in matrix"
         :key="row.id"
         class="nl-table-row"
         :class="['tone-' + row.a.color, row.type]"
@@ -214,7 +199,7 @@ function toggle(a: Activity, group: boolean) {
           <span v-else>{{ row.name }}</span>
         </button>
         <button
-          v-for="(d, i) in week"
+          v-for="(d, i) in week.days"
           :key="d"
           class="nl-cell"
           :class="[row.cells[i] ? 'filled' : 'void', { chosen: chosen(d) }]"
@@ -230,7 +215,7 @@ function toggle(a: Activity, group: boolean) {
         </button>
         <span class="nl-sum">{{ row.total || '–' }}</span>
       </div>
-      <button v-if="!matrix.rows.length" class="nl-more" @click="quick()">
+      <button v-if="!matrix.length" class="nl-more" @click="quick()">
         <Icon name="plus" />{{
           journal.activities.length
             ? current
@@ -243,16 +228,16 @@ function toggle(a: Activity, group: boolean) {
         <div>合计 <span>分钟</span></div>
         <button
           class="nl-tot"
-          v-for="(d, i) in week"
+          v-for="(d, i) in week.days"
           :key="d"
           :class="{ chosen: chosen(d) }"
           :aria-label="md(d) + '时长合计'"
           :disabled="d > today || d < '1901-01-01'"
           @click="focus(d)"
         >
-          {{ matrix.totals[i] || '–' }}
+          {{ week.totals[i] || '–' }}
         </button>
-        <span class="nl-sum">{{ matrix.total }}</span>
+        <span class="nl-sum">{{ week.total }}</span>
       </div>
     </div>
   </section>

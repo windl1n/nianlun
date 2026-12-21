@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { currentRound, uid, keyOf, type Activity } from '../../domain/model'
 import { fmt, rich, statusText } from '../../domain/journal'
 import { nextOrder } from '../../domain/calendar'
@@ -37,6 +37,7 @@ const supplements = rows.filter((r) => r.monthly)
 const done = a.status === 'done',
   paused = a.status === 'pause'
 const pos = ref<number | ''>(db.progress(a))
+const finish = computed(() => pos.value !== db.progress(a) && db.reachesTotal(a, pos.value, today.value))
 const shown = ref(15)
 function detail() {
   open({ type: 'detail', a: a.id })
@@ -51,20 +52,19 @@ function set(status: Activity['status']) {
 function fixPosition() {
   checkDay()
   if (pos.value === '') return
-  void save(
-    [
-      put({
-        kind: 'correction',
-        id: uid(),
-        a: a.id,
-        round: currentRound(a),
-        date: today.value,
-        ord: nextOrder(db.lastOrder),
-        pos: pos.value,
-      }),
-    ],
-    { guards: [keyOf(a)], done: detail },
-  )
+  const edits = [
+    put({
+      kind: 'correction',
+      id: uid(),
+      a: a.id,
+      round: currentRound(a),
+      date: today.value,
+      ord: nextOrder(db.lastOrder),
+      pos: pos.value,
+    }),
+  ]
+  if (finish.value) edits.push(put({ ...a, status: 'done' }))
+  void save(edits, { guards: [keyOf(a)], done: detail })
 }
 function repeat() {
   ask(
@@ -91,9 +91,11 @@ function onRing() {
 </script>
 <template>
   <Sheet v-if="fix" class="nl-fix" title="修正进度" :back="detail" @submit="fixPosition">
-    <p class="nl-confirm-copy">{{ a.name }} · 仅更新位置，不计入时长。</p>
+    <p class="nl-confirm-copy">{{ a.name }} · 修正进度不计入时长。</p>
     <PositionInput :a="a" required v-model="pos" />
-    <button class="nl-pri nl-full" type="submit" :disabled="busy">更新进度</button>
+    <button class="nl-pri nl-full" type="submit" :disabled="busy">
+      {{ finish ? '更新进度并完成活动' : '更新进度' }}
+    </button>
   </Sheet>
   <Sheet v-else class="detail" :title="a.name">
     <template #icon><Chip :item="a" /></template>

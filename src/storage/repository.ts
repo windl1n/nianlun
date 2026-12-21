@@ -1,4 +1,4 @@
-import { Journal } from '../domain/journal'
+import { Journal, uncategorized, withoutCategories } from '../domain/journal'
 import {
   bodySchema,
   keyOf,
@@ -8,6 +8,7 @@ import {
   type Rows,
   type Key,
   type Body,
+  type Category,
   type Version,
 } from '../domain/model'
 
@@ -74,6 +75,27 @@ export function validatedRows(data: unknown[]): Rows {
 export type Edit = { key: Key; value: Body | null }
 export const put = (value: Body): Edit => ({ key: keyOf(value), value })
 export const remove = (value: Body): Edit => ({ key: keyOf(value), value: null })
+
+// Apply the same reference changes to a local deletion and to late edits from another device.
+export function detachCategories(rows: Rows, removed: Map<string, string[]>, destination?: Category) {
+  const edits: Edit[] = []
+  let target: Category | undefined
+  for (const { value } of rows.values()) {
+    if (value?.kind === 'activity' && removed.has(value.cat)) {
+      if (!target) {
+        target = destination ?? uncategorized(rows)
+        if (!rows.has(keyOf(target))) edits.push(put(target))
+      }
+      edits.push(put({ ...value, cat: target.id }))
+    } else if (value?.kind === 'combo' && value.cats.some((id) => removed.has(id))) {
+      const scope = withoutCategories(value, removed)
+      edits.push(scope ? put({ ...value, ...scope }) : remove(value))
+    } else if (value?.kind === 'preferences' && value.closed.some((id) => removed.has(id))) {
+      edits.push(put({ ...value, closed: value.closed.filter((id) => !removed.has(id)) }))
+    }
+  }
+  return { edits, target }
+}
 
 export class Conflict extends Error {
   constructor(

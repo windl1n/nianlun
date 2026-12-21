@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { currentRound, keyOf, uid, type Entry } from '../../domain/model'
 import { fmt } from '../../domain/journal'
 import { labelDate, monday, nextOrder, validDate } from '../../domain/calendar'
@@ -22,13 +22,25 @@ const day = computed(() => explicit.value || today.value)
 const min = ref(old?.min ?? db.defaultMinutes(a))
 const eff = ref(old?.eff ?? 1)
 const round = old?.round ?? currentRound(a)
+const start = computed(() => db.progress(a, round, day.value))
+const draft = ref<number | ''>()
+const pos = computed({
+  get: () => draft.value ?? (old ? (old.pos ?? '') : start.value),
+  set(value: number | '') {
+    draft.value = value
+    if (!failure.value?.conflict) failure.value = null
+  },
+})
 const canFinish = a.status !== 'done' && round === currentRound(a)
-const finish = ref(false)
+const manualFinish = ref<boolean>()
+const finish = computed(
+  () =>
+    manualFinish.value ?? (draft.value !== undefined && db.reachesTotal(a, draft.value, day.value, old)),
+)
 function toggleFinish() {
-  finish.value = !finish.value
+  manualFinish.value = !finish.value
   failure.value = null
 }
-const pos = ref<number | ''>(old ? (old.pos ?? '') : db.progress(a, round, day.value))
 const step = a.step || db.prefs.step
 const durations = Array.from({ length: Math.floor(1440 / step) }, (_, i) => (i + 1) * step)
 if (!durations.includes(min.value)) {
@@ -40,10 +52,6 @@ if (!weights.includes(eff.value)) {
   weights.push(eff.value)
   weights.sort((a, b) => a - b)
 }
-const touched = ref(false)
-watch(day, (d) => {
-  if (!old && !touched.value) pos.value = db.progress(a, round, d)
-})
 function pick(e: Event) {
   const el = e.target as HTMLInputElement
   if (el.validity.valid) explicit.value = el.value
@@ -118,7 +126,7 @@ function submit(copy = false) {
       <DurationDial label="时长 · 分钟" :values="durations" v-model="min" />
       <DurationDial v-if="a.eff" small label="有效度" :values="weights" v-model="eff" />
     </div>
-    <PositionInput v-if="a.unit" :a="a" v-model="pos" @touch="touched = true" />
+    <PositionInput v-if="a.unit" :a="a" :start="old ? undefined : start" v-model="pos" />
     <div class="nl-note-field">
       <Icon name="pen-line" /><input
         type="text"

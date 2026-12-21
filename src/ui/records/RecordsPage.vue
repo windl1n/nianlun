@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import {
   journal,
+  week,
   theme,
   view,
   open,
@@ -25,7 +26,7 @@ import EntryRow from '../components/EntryRow.vue'
 import Chip from '../components/Chip.vue'
 
 const weekNow = computed(() => view.week === monday(today.value))
-const end = computed(() => plus(view.week, 6))
+const end = computed(() => week.value.days[6])
 const period = computed(() => view.focus || (weekNow.value ? today.value : end.value))
 const stats = computed(() => {
   const d = period.value,
@@ -42,12 +43,9 @@ const stats = computed(() => {
   }
 })
 const progress = computed(() =>
-  journal.value.activities.filter((a) => a.status === 'active' && a.unit).slice(0, 4),
-)
-const total = computed(() =>
-  journal.value.minutes(
-    journal.value.entries.filter((r) => !r.monthly && r.date >= view.week && r.date <= end.value),
-  ),
+  journal.value.activities
+    .filter((a) => a.status === 'active' && a.unit && week.value.shown(a))
+    .slice(0, 4),
 )
 const searching = ref(false)
 const query = ref('')
@@ -209,7 +207,7 @@ onBeforeUnmount(() => {
           查看整周<Icon name="arrow-right" />
         </button>
         <span class="nl-day-sum" v-else-if="!results"
-          >{{ weekNow ? '本周' : '所选周' }} <b v-html="rich(total)"
+          >{{ weekNow ? '本周' : '所选周' }} <b v-html="rich(week.total)"
         /></span>
       </div>
       <div
