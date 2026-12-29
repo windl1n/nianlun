@@ -58,11 +58,16 @@ function submit() {
     icon: icon.value,
     eff: eff.value,
     pin: pin.value,
+    pinOrder: !pin.value
+      ? undefined
+      : old?.pin
+        ? old.pinOrder
+        : db.activities.reduce((max, a) => (a.pin ? Math.max(max, a.pinOrder ?? 0) : max), 0) + 1,
     total: total.value || null,
     status: old?.status ?? 'active',
     last: old?.last ?? (step.value || db.prefs.step),
     rounds: old?.rounds ?? [round],
-    order: old?.order ?? Date.now(),
+    order: old ? old.order : Date.now(),
   }
   void save(existing ? [put(item)] : [put(parent), put(item)], {
     guards: existing ? [keyOf(parent)] : [],
@@ -74,6 +79,7 @@ function submit() {
       }
       view.tab = activityTab.value
       view.search = ''
+      if (view.page === 'activities') view.reveal = { cat: parent.id, activity: id }
       if (props.then) open({ type: 'entry', a: id, date: props.date })
       else close()
     },

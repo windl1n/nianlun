@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { keyOf, tones, uid, type Category } from '../../domain/model'
 import { detachCategories, put, remove } from '../../storage/repository'
 import { normalized } from '../../domain/journal'
-import { busy, close, failure, journal, save, view, activityTab } from '../store'
+import { busy, close, failure, journal, save, view } from '../store'
 import { Icon } from '../icons'
 import { toneLabels } from '../appearance'
 import Sheet from '../components/Sheet.vue'
@@ -77,7 +77,8 @@ function submit() {
       if (props.nested) emit('created', item)
       else {
         if (!props.cat) {
-          view.tab = activityTab.value
+          view.tab = 'all'
+          view.reveal = { cat: item.id }
           view.search = ''
         }
         close()

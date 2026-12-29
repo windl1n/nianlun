@@ -23,6 +23,7 @@ export const native = Capacitor.isNativePlatform()
 export const pages = ['home', 'activities', 'ring', 'settings'] as const
 export type Page = (typeof pages)[number]
 type Modal =
+  | { type: 'pins' }
   | { type: 'pick'; date?: string; cat?: string }
   | { type: 'entry'; a: string; date?: string; old?: Entry }
   | { type: 'activity'; a?: Activity; cat?: string; then?: boolean; date?: string }
@@ -48,6 +49,7 @@ export const view = reactive({
   rd: today.value,
   tab: 'active' as Activity['status'] | 'all',
   search: '',
+  reveal: undefined as { cat: string; activity?: string } | undefined,
   query: 'all',
   custom: undefined as Scope | undefined,
   frameYear: null as number | null,
@@ -199,6 +201,7 @@ function resetView() {
     query: 'all',
     custom: undefined,
     search: '',
+    reveal: undefined,
     tab: activityTab.value,
   })
   usePreferences()

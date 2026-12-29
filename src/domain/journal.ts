@@ -21,6 +21,11 @@ export const rich = (t: number) =>
 export function sum<T>(list: readonly T[], fn: (x: T) => number) {
   return num(list.reduce((t, r) => t + fn(r), 0))
 }
+export function pinnedFirst(a: Activity, b: Activity) {
+  if (a.pin !== b.pin) return a.pin ? -1 : 1
+  return a.pin ? (a.pinOrder ?? 0) - (b.pinOrder ?? 0) : 0
+}
+
 export const statusText = { active: '进行中', pause: '已暂停', done: '已完成' }
 export const phaseIcon = { active: 'circle-dot', pause: 'circle-pause', done: 'circle-check' }
 export const normalized = (s: string) => s.normalize('NFKC').trim().toLowerCase()

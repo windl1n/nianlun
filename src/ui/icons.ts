@@ -1,4 +1,5 @@
 import {
+  GripVertical,
   Search,
   Circle,
   CircleDot,
@@ -83,6 +84,7 @@ import {
 } from 'lucide'
 import { h, defineComponent } from 'vue'
 const nodes: Record<string, typeof Piano> = {
+  'grip-vertical': GripVertical,
   search: Search,
   circle: Circle,
   'circle-dot': CircleDot,

@@ -73,6 +73,8 @@ test('删除空分类时提示空组合，可取消和撤销', async ({ page: p 
     ),
   )
   await nav(p, 'activities')
+  await expect(act(p, 'cat-edit:empty')).toHaveCount(0)
+  await act(p, 'tab:all').click()
   await act(p, 'cat-edit:empty').click()
   const button = dialog(p).getByRole('button', { name: '删除分类' })
   await button.click()

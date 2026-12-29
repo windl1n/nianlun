@@ -72,7 +72,7 @@ export function describePlan(plan: Plan) {
             : '',
           item.step ? item.step + ' 分钟' : '跟随全局',
           item.eff ? '启用有效度' : '关闭有效度',
-          item.pin ? '置顶' : '不置顶',
+          item.pin ? (item.pinOrder ? '置顶顺序 ' + item.pinOrder : '置顶') : '不置顶',
           appearance(item),
         ])
       }

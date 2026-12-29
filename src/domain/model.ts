@@ -144,6 +144,7 @@ export const activitySchema = z.object({
   cat: idSchema,
   eff: z.boolean(),
   pin: z.boolean(),
+  pinOrder: natural.optional(),
   step: z.union([step, z.literal(0)]),
   unit: z.string().max(20),
   total: natural.nullable(),

@@ -31,6 +31,7 @@ import SaveError from './ui/components/SaveError.vue'
 import Sheet from './ui/components/Sheet.vue'
 import EntryDialog from './ui/records/EntryDialog.vue'
 import ActivityDialog from './ui/activities/ActivityDialog.vue'
+import PinDialog from './ui/activities/PinDialog.vue'
 import CategoryDialog from './ui/activities/CategoryDialog.vue'
 import ImportDialog from './ui/settings/ImportDialog.vue'
 import CredentialDialog from './ui/sync/CredentialDialog.vue'
@@ -220,6 +221,7 @@ onMounted(async () => {
         :then="modal.then"
         :date="modal.date"
       />
+      <PinDialog v-else-if="modal.type === 'pins'" />
       <CategoryDialog v-else-if="modal.type === 'category'" :cat="modal.cat" />
       <CredentialDialog v-else-if="modal.type === 'credentials'" :file="modal.file" />
       <ImportDialog v-else-if="modal.type === 'import'" :preview="modal.preview" />

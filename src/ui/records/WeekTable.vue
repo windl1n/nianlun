@@ -11,7 +11,7 @@ import {
   dayInWeek,
   validDate,
 } from '../../domain/calendar'
-import { fmt } from '../../domain/journal'
+import { fmt, pinnedFirst } from '../../domain/journal'
 import { today, view, week, open, quick, journal, updatePrefs, busy } from '../store'
 import { showDatePicker } from '../datePicker'
 import { Icon } from '../icons'
@@ -59,12 +59,12 @@ const matrix = computed(() => {
   }
   if (prefs.groups) {
     for (const cat of db.categories) {
-      const group = (db.byCategory.get(cat.id) ?? []).filter(shown)
+      const group = (db.byCategory.get(cat.id) ?? []).filter(shown).sort(pinnedFirst)
       if (!group.length) continue
       row(group[0], 'category', group)
       if (!prefs.closed.includes(cat.id)) for (const a of group) row(a, 'sub')
     }
-  } else for (const a of db.activities.filter(shown)) row(a)
+  } else for (const a of db.activities.filter(shown).sort(pinnedFirst)) row(a)
   return rows
 })
 const selectedDay = computed(() => view.focus || dayInWeek(view.week, today.value))

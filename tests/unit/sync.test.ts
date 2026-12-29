@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { IndexedDriver } from '../../src/storage/indexed'
 import { Conflict, Repository, put, remove, detachCategories } from '../../src/storage/repository'
 import { uid, type Rows, type Key, type Activity } from '../../src/domain/model'
-import { Journal } from '../../src/domain/journal'
+import { Journal, pinnedFirst } from '../../src/domain/journal'
 import { decodeFile, exportFile } from '../../src/domain/backup'
 import { delta, dominates, planMerge, resolveMerge } from '../../src/sync/merge'
 import {
@@ -68,6 +68,21 @@ async function pair() {
   return { a, b, cloud }
 }
 describe('分设备双向同步', () => {
+  it('置顶顺序同步到另一台设备，原活动顺序不变', async () => {
+    const { a, b } = await pair()
+    const db = await a.db()
+    await a.edit({ ...db.activity('t'), pinOrder: 1 }, { ...db.activity('p'), pinOrder: 2 })
+    await a.ok()
+    await b.ok()
+    const remote = (await b.db()).activities
+    expect(remote.map((a) => a.id)).toEqual(['p', 't'])
+    expect(
+      remote
+        .slice()
+        .sort(pinnedFirst)
+        .map((a) => a.id),
+    ).toEqual(['t', 'p'])
+  })
   it('其他标签已替换凭据时，旧会话在读取云端前停止', async () => {
     const cloud = new Storage()
     const { repo, read } = await device(cloud, initial())
