@@ -1,14 +1,14 @@
 {
   "name": "nianlun",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "年轮 · 离线可用的时间手记，记录投入、跟踪进度、回顾历年时光。",
   "author": "windl1n",
   "license": "MIT",
   "repository": "github:windl1n/nianlun",
   "bugs": "https://github.com/windl1n/nianlun/issues",
   "androidApplicationId": "io.github.windl1n.nianlun",
-  "androidVersionCode": 12,
+  "androidVersionCode": 13,
   "type": "module",
   "engines": {
     "node": ">=24.0.0"

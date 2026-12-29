@@ -1,6 +1,13 @@
 import { Journal, normalized, uncategorized } from '../domain/journal'
-import { type Body, type Key, type Rows, type Version, versionSchema } from '../domain/model'
-import { detachCategories } from '../storage/repository'
+import {
+  activitySchema,
+  type Body,
+  type Key,
+  type Rows,
+  type Version,
+  versionSchema,
+} from '../domain/model'
+import { detachCategories, sameClock } from '../storage/repository'
 
 type Clock = Version['clock']
 export interface Choice {
@@ -67,10 +74,29 @@ function creationOrder(v: Version) {
   return v.value && 'order' in v.value ? (v.value.order ?? 0) : 0
 }
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+// Older clients strip pinOrder even when returning an unchanged activity.
+function restorePinOrder(row: Version, states: Rows[]): Version {
+  const { value } = row
+  if (value?.kind !== 'activity' || !value.pin || value.pinOrder !== undefined) return row
+  const known = states.flatMap((state) => {
+    const prior = state.get(row.key)
+    if (prior?.value?.kind !== 'activity' || (prior.value.pin && prior.value.pinOrder === undefined))
+      return []
+    if (!sameClock(row, prior) && !dominates(row.clock, prior.clock)) return []
+    return [{ clock: prior.clock, order: prior.value.pin ? prior.value.pinOrder : undefined }]
+  })
+  const latest = known.filter((a) => !known.some((b) => dominates(b.clock, a.clock)))
+  const pinOrder = latest[0]?.order
+  if (pinOrder === undefined || latest.some((a) => a.order !== pinOrder)) return row
+  return { ...row, value: activitySchema.parse({ ...value, pinOrder }) }
+}
+
 export function planMerge(local: Rows, cloud: Rows[]): Plan {
   const groups = new Map<Key, Version[]>()
   const members = new Map<string, Set<string>>()
-  for (const state of [local, ...cloud]) {
+  const states = [local, ...cloud]
+  for (const state of states) {
     for (const [key, v] of state) {
       // An offline combination can still select a category another device has removed.
       if (v.value?.kind === 'activity') {
@@ -88,7 +114,8 @@ export function planMerge(local: Rows, cloud: Rows[]): Plan {
   for (const key of Array.from(groups.keys()).sort()) {
     const versions = groups.get(key)!
     const byBody = new Map<string, Version[]>()
-    for (const v of versions) {
+    for (const version of versions) {
+      const v = restorePinOrder(version, states)
       const text = contentKey(v)
       const same = byBody.get(text) ?? []
       same.push(v)
@@ -101,7 +128,7 @@ export function planMerge(local: Rows, cloud: Rows[]): Plan {
         group.length === 1
           ? group[0]
           : { ...group[0], clock: join(group), changedAt: Math.max(...group.map((v) => v.changedAt)) }
-      return { row, local: group.some((x) => x === local.get(key)) }
+      return { row, local: group.some((x) => x.clock === local.get(key)?.clock) }
     })
     if (options.length === 1) rows.set(key, options[0].row)
     else {

@@ -7,16 +7,21 @@
 | 源码与反馈 | [windl1n/nianlun](https://github.com/windl1n/nianlun) · [GitHub Issues](https://github.com/windl1n/nianlun/issues) |
 | 代码与文档 | [MIT](../../LICENSE)，Copyright (c) 2026 windl1n |
 | 计划部署地址 | `https://windl1n.github.io/nianlun/`，基址 `/nianlun/` |
-| Android 正式包 | `io.github.windl1n.nianlun`，0.6.1 版本码为 12，后续发行须递增 |
+| Android 正式包 | `io.github.windl1n.nianlun`，0.7.0 版本码为 13，后续发行须递增 |
 | Android 调试包 | `app.nianlun.trial`，与正式包隔离，[迁移说明](../guide/getting-started.md#android-试用包迁移) |
 
 ## 发布前检查
 
 - [ ] 确定版本号和发布范围。更新 [package.json](../../package.json)、[锁文件](../../package-lock.json)及[更新记录](../../CHANGELOG.md)。锁文件变更后复核 [Nix 构建](testing.md#linux-与-nix)的 `npmDepsHash`。
 - [ ] 检查待公开的 Git 历史、旧原型、图标及第三方许可。排除个人备份、数据库、测试日志、签名密钥、令牌和访问凭据。不要在 `VITE_*` 变量中放入凭据，构建不需要任何云账号。
+- [ ] 从私有仓库首次公开时，单独检查提交者邮箱、Issues、PR、讨论、附件、Actions 历史日志与制品。Git 扫描只覆盖版本库。参见 [GitHub 可见性说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)。
 - [ ] 核对[数据与隐私](../guide/privacy.md)与实际托管、同步、保留和删除方式。用专用目录复核 WebDAV 和 S3，在另一台设备检查凭据备份能否恢复。
 - [ ] 运行 `npm ci`、`npm run check` 和与改动相关的[浏览器](testing.md)、[同步](sync.md)、[Android](android.md)及[真机](field-testing.md)检查。记录设备、版本、校验值和已知限制。
 - [ ] 检查最终产物中的 `LICENSE.txt`、`THIRD_PARTY.txt` 及静态资源。发布后再把实际可用的网址和下载入口写进首页。
+
+## 首次公开仓库
+
+核对待公开分支、标签和默认分支的提交号。由仓库所有者决定何时切换可见性。公开后用未登录窗口检查首页、使用指南、许可和反馈入口。确认 Issues 及安全问题的私下报告渠道可用。手动部署网页和发布安装包可以分开进行。
 
 ## Web 与 Pages
 

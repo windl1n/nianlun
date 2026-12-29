@@ -89,7 +89,7 @@ node tests/pwa/samples.mjs --limits
 
 ## 网页升级
 
-验证本次升级时，先将 0.6.0 网页 ZIP 解压到 `.tools/previous06`，再运行 `npm run test:upgrade -- .tools/previous06 0.6.0`。请确保目录根层有 `index.html` 和 `sw.js`。
+验证本次升级时，使用已有的 0.6.1 网页 ZIP，解压到 `.tools/previous061` 后运行 `npm run test:upgrade -- .tools/previous061 0.6.1`。请确保目录根层有 `index.html` 和 `sw.js`。
 
 ### 从 0.3.0 升级
 

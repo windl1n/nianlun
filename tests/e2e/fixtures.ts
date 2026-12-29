@@ -72,6 +72,8 @@ export async function boot(p: Page, day = '2026-12-13T15:00:00+08:00') {
     : new Date(day)
   await p.clock.install({ time })
   if (avd) {
+    // A new WebView process still shares the UI-test package's device preferences.
+    await p.evaluate(() => localStorage.removeItem('nianlun:/:activity-folds'))
     // Android starts a fresh process per test. Navigation checks the updated
     // local date, so no extra DevTools reload is needed to set the clock.
     // Reset only the extra UI-test package, through the production import code.

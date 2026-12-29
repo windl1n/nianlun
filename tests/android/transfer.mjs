@@ -144,6 +144,7 @@ try {
       await expect(p.locator('.nl-fraction')).toBeVisible()
       await act(p, 'page:activities').click()
       await act(p, 'tab:all').click()
+      await p.getByText('全部展开').click()
       await act(p, 'detail:p').click()
       await expect(p.locator('dialog .nl-detail-prog')).toContainText('5 / 12 课')
       await expect(p.locator('dialog summary').last()).toContainText('8 / 12 课')

@@ -83,6 +83,57 @@ describe('分设备双向同步', () => {
         .map((a) => a.id),
     ).toEqual(['t', 'p'])
   })
+  it('旧版同步省略置顶顺序时不产生假冲突，旧版后续改名仍保留已知顺序', async () => {
+    const { a, b } = await pair()
+    const piano = (await a.db()).activity('p')
+    await a.edit({ ...piano, pinOrder: 2 })
+    await a.ok()
+    await b.ok()
+    const ranked = (await a.read()).rows
+    const legacy = (await b.read()).rows
+    const key = 'activity/p'
+    legacy.set(key, { ...legacy.get(key)!, value: piano })
+    for (const [local, remote] of [
+      [ranked, legacy],
+      [legacy, ranked],
+    ]) {
+      const plan = planMerge(local, [remote])
+      expect(plan.conflicts).toEqual([])
+      expect(plan.rows.get(key)).toEqual(ranked.get(key))
+    }
+    await b.edit({ ...piano, name: '钢琴' })
+    await b.ok()
+    await a.ok()
+    expect((await a.db()).activity('p')).toMatchObject({ name: '钢琴', pinOrder: 2 })
+    await a.edit({ ...piano, pin: false })
+    await a.ok()
+    await b.ok()
+    expect((await b.db()).activity('p').pinOrder).toBeUndefined()
+  })
+  it('旧版重新置顶时不继承已取消或有分歧的排序', () => {
+    const key = 'activity/p'
+    const piano = new Journal(initial()).activity('p')
+    const state = (clock: Record<string, number>, patch: Partial<Activity> = {}): Rows =>
+      new Map([[key, { key, clock, changedAt: 1, value: { ...piano, ...patch } }]])
+    const legacy = state({ a: 3, b: 1 })
+    const ranked = state({ a: 1 }, { pinOrder: 1 })
+    const unpinned = state({ a: 2 }, { pin: false })
+    const other = state({ b: 1 }, { pinOrder: 2 })
+    for (const cloud of [
+      [ranked, unpinned],
+      [other, ranked],
+    ]) {
+      expect(planMerge(legacy, cloud).rows.get(key)).toEqual(legacy.get(key))
+    }
+  })
+  it('并发调整同一活动的置顶顺序仍需确认', async () => {
+    const { a, b } = await pair()
+    const piano = (await a.db()).activity('p')
+    await a.edit({ ...piano, pinOrder: 1 })
+    await b.edit({ ...piano, pinOrder: 2 })
+    await a.ok()
+    expect((await b.sync()).type).toBe('review')
+  })
   it('其他标签已替换凭据时，旧会话在读取云端前停止', async () => {
     const cloud = new Storage()
     const { repo, read } = await device(cloud, initial())

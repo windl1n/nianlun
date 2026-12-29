@@ -91,7 +91,7 @@ test('分类和活动分批展示，搜索恢复折叠，新分类自动定位',
   await expect(p.getByLabel('编辑分类 新分类')).toBeInViewport()
 })
 
-test.describe('触摸排序', () => {
+test.describe('移动触摸排序', () => {
   test.use({ hasTouch: true, isMobile: true })
   test('首批展示全部置顶，触摸拖动取消后保留原顺序', async ({ page: p }) => {
     await boot(p)
