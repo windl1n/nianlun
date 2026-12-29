@@ -1,6 +1,6 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { type Key } from '../../domain/model'
-import { Conflict, type Head } from '../../storage/repository'
+import { Conflict } from '../../storage/repository'
 import { sealCredentials } from '../../storage/credentials'
 import { syncErrorMessage } from './messages'
 import { openSession, type Session, type Connection } from './session'
@@ -12,6 +12,7 @@ import {
   saveReview,
   synchronize,
   ensureOwner,
+  sameConfig,
   binding,
   type Provider,
   type Problem,
@@ -196,17 +197,6 @@ export function cancelLogin() {
   setup.account = ''
 }
 
-function sameConfig(a: Head, b: Head) {
-  return (
-    a.epoch === b.epoch &&
-    a.linked === b.linked &&
-    a.provider === b.provider &&
-    a.autoS3 === b.autoS3 &&
-    a.autoWebDAV === b.autoWebDAV &&
-    a.savedS3?.iv === b.savedS3?.iv &&
-    a.savedWebDAV?.iv === b.savedWebDAV?.iv
-  )
-}
 function setupError(error: unknown) {
   cancelLogin()
   setup.stage = 'error'
@@ -433,15 +423,12 @@ export async function disconnect(removeSaved = false) {
   if (busy.value || demo.value || setup.stage === 'confirm' || (!enabled.value && !removeSaved)) return
   if (removeSaved && (!hasSavedCredentials.value || inFlight.value)) return
   const provider = setup.provider
-  const previous = snapshot.value!.head
+  const base = snapshot.value!
   cancelLogin()
   if (enabled.value) release()
   busy.value = true
   try {
-    const repo = repository()
-    const base = await repo.driver.read()
-    if (!sameConfig(previous, base.head)) throw new Conflict(base)
-    adopt(await unlink(repo, base, removeSaved ? provider : undefined))
+    adopt(await unlink(repository(), base, removeSaved ? provider : undefined))
     setup.message = removeSaved
       ? '已删除本机 ' + providerName.value + ' 凭据。手记和云端文件均保留。'
       : '已断开，本机手记和云端文件均保留。'

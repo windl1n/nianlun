@@ -145,6 +145,26 @@ describe('分设备双向同步', () => {
     ).rejects.toMatchObject({ code: 'unlinked' })
     expect(cloud.reads).toBe(0)
   })
+  it('另一标签写入同步时间不阻止删除凭据，已替换的凭据不能凭旧确认删除', async () => {
+    const cloud = new Storage('s3')
+    const { repo, read, edit, ok } = await device(cloud, initial())
+    const saved = { iv: 'old', ciphertext: 'old-data' }
+    const before = await link(repo, await read(), cloud.owner, cloud.provider, saved)
+    await edit(entry('concurrent'))
+    await ok()
+    const synced = await read()
+    const removed = await unlink(repo, before, 's3')
+    expect(removed.head.savedS3).toBeUndefined()
+    expect(removed.head.linked).toBe(false)
+    expect(removed.head.lastSync).toBe(synced.head.lastSync)
+    expect(removed.rows).toEqual(synced.rows)
+
+    const stale = await link(repo, removed, cloud.owner, cloud.provider, saved)
+    const replacement = { iv: 'new', ciphertext: 'new-data' }
+    await link(repo, stale, cloud.owner, cloud.provider, replacement)
+    await expect(unlink(repo, stale, 's3')).rejects.toBeInstanceOf(Conflict)
+    expect((await read()).head.savedS3).toEqual(replacement)
+  })
   it('另一标签切到手动后，过期的自动任务在读取云端前停止，手动仍可同步', async () => {
     const cloud = new Storage()
     const { repo, read, ok } = await device(cloud, initial())

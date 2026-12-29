@@ -115,8 +115,19 @@ export async function link(
     syncedRevision: 0,
   })
 }
+export function sameConfig(a: Head, b: Head) {
+  return (
+    a.epoch === b.epoch &&
+    a.linked === b.linked &&
+    a.provider === b.provider &&
+    a.autoS3 === b.autoS3 &&
+    a.autoWebDAV === b.autoWebDAV &&
+    a.savedS3?.iv === b.savedS3?.iv &&
+    a.savedWebDAV?.iv === b.savedWebDAV?.iv
+  )
+}
 export async function unlink(repo: Repository, base: Snapshot, forget?: Provider) {
-  return repo.reconcile(base, [], {
+  const changes = {
     ...((!forget || forget === base.head.provider) && {
       linked: false,
       autoS3: false,
@@ -124,7 +135,14 @@ export async function unlink(repo: Repository, base: Snapshot, forget?: Provider
     }),
     ...(forget === 's3' && { savedS3: undefined, autoS3: false }),
     ...(forget === 'webdav' && { savedWebDAV: undefined, autoWebDAV: false }),
-  })
+  }
+  try {
+    return await repo.reconcile(base, [], changes)
+  } catch (error) {
+    // Another tab may have finished syncing while the confirmation was open.
+    if (!(error instanceof Conflict) || !sameConfig(base.head, error.latest.head)) throw error
+    return repo.reconcile(error.latest, [], changes)
+  }
 }
 export async function saveReview(repo: Repository, review: Review, decisions: Map<Key, number>) {
   const { base, plan } = review
