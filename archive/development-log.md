@@ -16,7 +16,7 @@
 
 ## 0.5.1 · 减少 Google Drive 重复授权（2026-12-14）
 
-原先网页最多 55 分钟、Android 固定 45 分钟的限制已取消。详见[两端的恢复流程](../docs/development/sync.md#授权与续期)。
+原先网页最多 55 分钟、Android 固定 45 分钟的限制已取消。详见[两端的恢复流程](https://github.com/windl1n/nianlun/blob/a0b6f2ec683bf13dd915c6fb761b15366e162562/docs/Google-Drive.md#用户如何控制同步)。
 
 - [x] Android 在同步遇到令牌失效或自动模式下重启时，优先通过 [AuthorizationClient](https://developer.android.com/identity/authorization) 获取已有授权，避免每次都强制选账号。仅在系统要求交互时提示用户操作。
 - [x] 网页和 GitHub Pages 沿用 [Google 网页令牌模式](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。过期时保留待同步状态，让用户一次点击发起续期，避免重复选账号。客户端不保存刷新令牌或客户端密钥。
@@ -83,7 +83,7 @@
 ## 检查点 8 · 阶段四接口与模拟验证
 
 - 基于 `3c173fb`。Google Identity Web Token Client 和 Android Play 服务 AuthorizationClient 22.0.0 已接入，授权前不读云文件，账号确认、前台同步、网络恢复、冲突选择、断开与重新授权在设置中操作。Drive v3 appDataFolder 读写支持分页、会话内版本缓存和大小分流。
-- [Drive 接入和真实环境检查](../docs/guide/google-drive.md)。`npm test` 34/34，`npm run test:e2e -- drive` 4/4。模拟器与 Chrome 运行 `node tests/android/cloud.mjs` 和 `node tests/android/no-play.mjs`。SQLite 和 IndexedDB 两端用模拟服务得到 40 → 80 → 40，处理冲突、删除和断开冷重启，没有 Play 服务也可继续记录。真实账号和真机仍待验。
+- [Drive 接入和真实环境检查](https://github.com/windl1n/nianlun/blob/a0b6f2ec683bf13dd915c6fb761b15366e162562/docs/Google-Drive.md)。`npm test` 34/34，`npm run test:e2e -- drive` 4/4。模拟器与 Chrome 运行 `node tests/android/cloud.mjs` 和 `node tests/android/no-play.mjs`。SQLite 和 IndexedDB 两端用模拟服务得到 40 → 80 → 40，处理冲突、删除和断开冷重启，没有 Play 服务也可继续记录。真实账号和真机仍待验。
 - 下一步检查边界与模拟器交互覆盖，整理 README，统一升至 0.4.0 试用版本，完整重建并复查。
 
 ## 检查点 9 · 离线更新与双端交互
@@ -110,7 +110,7 @@
 
 ## 检查点 12 · 网页存储升级和大手记
 
-- 基于 `19ecf8d`。IndexedDB 2 按稳定键分组，保存旧版账号归属、修订、手记和恢复副本。JSON 格式仍是 2。见 [升级测试准备](../docs/development/testing.md#030-网页升级)。旧库第七组写入中断后可重开并重试，已验证独立事务回滚、同组多窗口编辑、删除与条数检查。旧程序不能打开升级后的数据库。
+- 基于 `19ecf8d`。IndexedDB 2 按稳定键分组，保存旧版账号归属、修订、手记和恢复副本。JSON 格式仍是 2。见 [升级测试准备](../docs/development/testing.md#从-030-升级)。旧库第七组写入中断后可重开并重试，已验证独立事务回滚、同组多窗口编辑、删除与条数检查。旧程序不能打开升级后的数据库。
 - 在 Windows Playwright WebKit，旧式 2,600 笔手记和十年 7,304 笔样本均通过。修复只产生 input 事件的日期控件，提示统计偏好已提交，网页在本机写入未完成时向浏览器请求关闭警告。浏览器和操作系统可能忽略警告，请在显示成功后再关闭。
 - 限定 Vitest 到 `tests/unit`，避免扫描本机归档。Zod 使用不试探动态执行的解释模式。Chrome `npm run check` 通过 40 项单测和 47 个浏览器用例，`npm run test:install` 可信提示通过。用 `96bfbd5` 真实历史 Web 构建跑 `npm run test:upgrade`，同源界面升级后断网 40 → 60，原有实体与版本未变。Firefox 与 WebKit 迁移和模拟 Drive 共 10 条通过。Windows SDK 安装命令已更新，工作流经 actionlint 复查。
 - 下一步核对 `.tools/final6-engines.log` 和 `.tools/final6-matrix.log`，再运行独立压缩版、空白录入和跨端文件复测。API 35 SwiftShader 模拟器 2 次点击超过 8 秒，一帧有约 8.5 秒耗在发出绘制命令至交换缓冲之间。需复测硬件渲染。已申请下载同一 SDK 下的 API 37.0 AOSP 模拟镜像。待从本提交的干净源码重构建并更新最终试用文件。仍无外部授权账号和真机。
@@ -138,7 +138,7 @@
 ## 检查点 16 · 交叉复验与视觉对照
 
 - 应用源码为 `ffc69d4`。由该提交导出独立目录，从 `npm ci` 开始验证 `npm run check`、安装提示、断服重开、历史升级、两种 Android 构建和网页打包。相同本机环境、同一调试证书下，新旧目录的 Web ZIP 和两个 APK 分别逐字节相同。
-- WebKit 遇到一次系统随机分配的受限端口 6666，测试服务改在本机动态高端口监听。更新后的 `npm run test:e2e` 48 项、`npm run test:engines -- --workers=2` 92 项通过。三种引擎均再做了一次断服后独立启动两轮。安装条件、未注册状态和历史升级通过，未重复系统安装。早期 WebKit 请求公开授权页的情况和隔离改动见 [同步说明](../docs/guide/google-drive.md)。
+- WebKit 遇到一次系统随机分配的受限端口 6666，测试服务改在本机动态高端口监听。更新后的 `npm run test:e2e` 48 项、`npm run test:engines -- --workers=2` 92 项通过。三种引擎均再做了一次断服后独立启动两轮。安装条件、未注册状态和历史升级通过，未重复系统安装。早期 WebKit 请求公开授权页的情况和隔离改动见 [同步说明](https://github.com/windl1n/nianlun/blob/a0b6f2ec683bf13dd915c6fb761b15366e162562/docs/Google-Drive.md)。
 - 新增 `npm run review`，检查 86 张新截图与尺寸，生成 `artifacts/review/index.html`。逐次加载 70 种页面与宽度组合，另查 16 个原图入口，在 320 和 1410 像素视口复看对照页。
 - API 37 已复验离线空白录入、文件往返、无 Play 服务、模拟同步、深色横竖屏、重载、压缩构建。第一次 23 项界面中，跨月测试有一次等待 20 分钟按钮超时，未查明具体原因。相关用例重跑 6 次通过，加上失败截图与状态采集后全套 23 项通过。一次冷启动测试中 ADB 截屏等待超时 15 秒，该轮不计。独立重跑 20 次进程切换和校验均通过。
 - 下一步在专用 `nianlun_qa` AOSP 35 再跑调试包及独立包，复核本地清单和校验值。原型保持独立。尚无实体设备和真实 OAuth 测试条件，没有远程操作。
@@ -164,7 +164,7 @@
 - `node scripts/qa/samples.mjs` 从 3 个真实浏览器场景保存 4 份虚构样本到 `artifacts/samples/`。`node tests/pwa/samples.mjs --limits` 逐份在空白 Chrome 资料里离线恢复，核对周月、有效度和原型年总量，导出后逐项核对版本。空格填充 JSON 正好 64 MiB 时可以导入，多 1 字节被拒绝，恢复副本保留。详见 [复现说明](../docs/development/testing.md#恢复样本与导入上限)。
 - `npm run typecheck` 和 Prettier 检查通过。`npm test` 42 项、`npm run test:e2e -- --workers=2` 53 项通过。新 PowerShell 忘记设浏览器路径时 102 项未启动，现有环境脚本会识别本地缓存并保留显式设置。Windows 沙箱又有 51 项 Firefox 新建页面失败，改短临时目录仍复现，原因未定。沙箱外临时资料 `npm run test:engines -- --workers=2` 共 102 项通过。复核日志在 `.tools/s16-*.log` 和 `.tools/s18-engines.log`。
 - API 37 已通过 23 项 UI，普通调试包的离线与文件互导、模拟同步、无 Play 服务、20 次强停、压缩包临时调试副本和独立测试包的空白录入、大字深色与旋转、20 次重载均通过。另测首次回调丢失，4,106 ms 后自动补读恢复。人工复看横屏截图。已还原临时设置、退出两台模拟器并关闭空闲的 5077 专用 ADB 服务。之前授权的 Windows 独立安装验证已清理，未再次安装。
-- 恢复工作时先看本页首表。无外部条件时，本地验证范围已完成。具备专用实体设备后按 [真机记录表](../docs/development/field-testing.md) 验证并收集七天反馈。真实同步还需同一项目的 Web 和 Android OAuth、Drive API、Play 服务与测试账号，按 [Google Drive 实测清单](../docs/guide/google-drive.md) 记录结果。正式签名、许可和对外发布须另行确认。
+- 恢复工作时先看本页首表。无外部条件时，本地验证范围已完成。具备专用实体设备后按 [真机记录表](../docs/development/field-testing.md) 验证并收集七天反馈。真实同步还需同一项目的 Web 和 Android OAuth、Drive API、Play 服务与测试账号，按 [Google Drive 实测清单](https://github.com/windl1n/nianlun/blob/a0b6f2ec683bf13dd915c6fb761b15366e162562/docs/Google-Drive.md) 记录结果。正式签名、许可和对外发布须另行确认。
 
 ## 检查点 20 · 全历史差异检查
 
@@ -188,7 +188,7 @@
 
 - 基于 `fc3970f`。在项目目录执行 `nix run .` 打开[年轮](http://localhost:4173/nianlun/)。[同步直达](http://localhost:4173/nianlun/#/settings/sync) 可设置公开 Google Web 客户端 ID 或连接私有 S3 桶。加入确认前备份、重连提示和可复制的 CORS 配置。
 - 周表月份可跳转日期，历史周支持补记。流水支持跨年、多词、日期和月度补录检索。小屏撤销提示移入顶栏。
-- [0.5.0 验收方法与结果](acceptance/0.5.0.md) 包含 flake、三种浏览器引擎、旧版离线升级、恢复边界和真实 MinIO 测试。下一步在具备测试账号与实体设备后按 [Google Drive](../docs/guide/google-drive.md)、[S3](../docs/guide/s3.md) 和[真机清单](../docs/development/field-testing.md) 补充外部验证。
+- [0.5.0 验收方法与结果](acceptance/0.5.0.md) 包含 flake、三种浏览器引擎、旧版离线升级、恢复边界和真实 MinIO 测试。下一步在具备测试账号与实体设备后按 [Google Drive](https://github.com/windl1n/nianlun/blob/a0b6f2ec683bf13dd915c6fb761b15366e162562/docs/Google-Drive.md)、[S3](../docs/guide/s3.md) 和[真机清单](../docs/development/field-testing.md) 补充外部验证。
 
 ## 检查点 24 · 2026-12-14 Google 一键授权
 
