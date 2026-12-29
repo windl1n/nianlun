@@ -82,6 +82,16 @@ test('手机直接跳到指定日、历史周快速补记、回到本周，跨�
   await expect(p.locator('.nl-week').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(
     true,
   )
+  await p.setViewportSize({ width: 392, height: 735 })
+  const title = p.locator('.nl-week-jump > span')
+  await expect(title).toHaveText('1900年12月–1901年1月')
+  const endMonthLines = await title.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.setStart(el.firstChild!, el.textContent!.indexOf('1901'))
+    return range.getClientRects().length
+  })
+  expect(endMonthLines).toBe(1)
   await act(p, 'week:0').click()
   await expect(jump).toHaveValue('2026-12-13')
   await expect(sum(p)).toHaveText('40')
