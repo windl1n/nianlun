@@ -4,7 +4,7 @@
 
 ## 打开第一本手记
 
-按[项目首页](../../README.md#开始使用)启动网页，或在 Android 上安装[自行构建的调试包](../development/android.md)。首次打开会看到空白周表。手机上点右上角的齿轮进入设置。
+[打开网页版](https://windl1n.github.io/nianlun/)，或从 [GitHub Releases](https://github.com/windl1n/nianlun/releases/latest) 下载并[安装 Android 版](#android-安装与升级)。首次打开会看到空白周表。手机上点右上角的齿轮进入设置。
 
 想先看看记满一周的效果，可以点「先看看示例手记」。已有记录时，从「设置 → 本地数据 → 查看示例」进入。随意补记、修改和切换统计视图，点「返回我的手记」后示例修改就会丢弃。示例不能同步。
 

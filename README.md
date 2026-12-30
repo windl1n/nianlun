@@ -7,6 +7,12 @@
 <p align="center">一本离线可用的时间手记。记下今天花了多久，也记得上次读到哪一页。</p>
 
 <p align="center">
+  <a href="https://windl1n.github.io/nianlun/"><strong>打开网页版</strong></a> ·
+  <a href="https://github.com/windl1n/nianlun/releases/latest"><strong>下载 Android 版</strong></a>
+  <a href="https://github.com/windl1n/nianlun/releases/latest"><img src="https://img.shields.io/github/v/release/windl1n/nianlun?label=Android&amp;color=324a7e" alt="最新 Android 版本" align="middle"></a>
+</p>
+
+<p align="center">
   <a href="docs/guide/getting-started.md">使用指南</a> ·
   <a href="docs/guide/privacy.md">数据与隐私</a> ·
   <a href="CHANGELOG.md">更新记录</a> ·
@@ -29,7 +35,8 @@
 
 ## 开始使用
 
-当前源码对应 **0.7.0**，支持网页、可安装的 PWA 和 Android 8.0 及以上设备。可以先在本机运行，正式签名的 Android 安装包及 SHA-256 校验文件以 [GitHub Releases](https://github.com/windl1n/nianlun/releases) 中已发布的版本为准。
+- **网页与 PWA**　[打开年轮](https://windl1n.github.io/nianlun/)，在「设置 → 离线与更新」看到「离线资源已就绪」后即可断网使用。支持安装的浏览器还可以把年轮添加到桌面。
+- **Android 8.0 及以上**　下载 [0.7.0 签名安装包](https://github.com/windl1n/nianlun/releases/download/v0.7.0/nianlun-0.7.0-release.apk)和 [SHA-256 校验文件](https://github.com/windl1n/nianlun/releases/download/v0.7.0/nianlun-0.7.0-release.apk.sha256)。升级前请先备份，原试用包用户请按[迁移步骤](docs/guide/getting-started.md#android-试用包迁移)保留手记。
 
 首次打开时点「先看看示例手记」，在周表点一个格子记下时间，再到「年轮」查看变化。退出示例时会丢弃试记。需要整理自己的活动时，参见[分类和置顶排序](docs/guide/getting-started.md#整理活动与置顶排序)。
 
@@ -43,7 +50,7 @@ npm run build
 npm run preview
 ```
 
-打开 [http://localhost:4173/nianlun/](http://localhost:4173/nianlun/)。上方截图来自内置的虚构手记。Android 用户可按[构建指南](docs/development/android.md)生成独立的调试包。原试用包与正式包使用不同的数据目录，换包前请阅读[迁移步骤](docs/guide/getting-started.md#android-试用包迁移)。
+打开 [http://localhost:4173/nianlun/](http://localhost:4173/nianlun/)。上方截图来自内置的虚构手记。Android 用户可按[构建指南](docs/development/android.md)生成独立的调试包。
 
 **换设备、换网址或卸载之前，先在「设置 → 本地数据」导出备份。** 浏览器按来源和用户资料保存手记，Android 将手记保存在应用内。导入手记会替换整本手记。手记备份和云端快照含明文备注，不含同步凭据，请妥善保管。
 
